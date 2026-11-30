@@ -51,7 +51,7 @@ Options:
 |---|---|---|
 | `--url` | required | Page to check |
 | `--refs` | `refs` | Folder of reference images |
-| `--out` | `.world-check` | Output folder (wiped each run) |
+| `--out` | `.world-check` | Parent output folder; each run creates a fresh `run-*` subfolder without deleting existing files |
 | `--size` | `1280x720` | Viewport |
 | `--wait` | `4000` | Wait in ms before shots when there's no hook |
 | `--headed` | off | Open a visible browser. Use on a machine with a GPU to get real FPS |
@@ -61,12 +61,26 @@ Add `.world-check/` to `.gitignore`.
 
 ## What you get
 
-- `.world-check/contact-sheet.png`: flags at the top, your shots, the references, and the 0.25x slow-motion strip.
-- `.world-check/report.md`: must-fix items, things to look at, and next steps.
-- `.world-check/report.json`: every metric, for tracking changes between runs.
-- `.world-check/shots/`: the raw screenshots.
+The checker prints the exact report and contact-sheet paths. Under the default output folder:
+
+- `.world-check/run-*/contact-sheet.png`: flags at the top, your shots, the references, and the 0.25x slow-motion strip.
+- `.world-check/run-*/report.md`: must-fix items, things to look at, and next steps.
+- `.world-check/run-*/report.json`: every metric, for tracking changes between runs.
+- `.world-check/run-*/shots/`: the raw screenshots.
+
+Earlier runs are retained. Remove unneeded run folders manually when you no longer need them.
 
 Exit code 1 means there are must-fix items. Exit code 2 means the script couldn't run (no URL, no Playwright).
+
+## Regression tests
+
+With Playwright and Chromium (or Google Chrome) available, run from the repository root:
+
+```
+node --test tests/world-check-report.test.mjs
+```
+
+These tests exercise output preservation and contact-sheet rendering with hostile diagnostic text and labels. They do not launch a world or measure its rendering performance.
 
 ## What it catches automatically
 

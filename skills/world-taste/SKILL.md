@@ -122,7 +122,7 @@ This is the step that separates this skill from a list of tips. After each syste
    ```
 
    (Needs Playwright in the project: `pnpm add -D playwright && pnpm exec playwright install chromium`. On a machine with a GPU add `--headed` for real frame rates.)
-3. Read `.world-check/report.md`, then open `.world-check/contact-sheet.png` and look at it. Shots on top, references below, slow-motion strip at the bottom.
+3. Read the `report.md` path printed by the checker, then open the adjacent `contact-sheet.png` and look at it. Each run gets a fresh `.world-check/run-*/` folder; existing files and earlier reports are preserved. Shots on top, references below, slow-motion strip at the bottom.
 4. Fix every **Must fix** item. Then compare each shot with the closest reference and go through the slop list below. Write down each difference you can name ("our shadows are grey, theirs are blue", "our far hills are too sharp").
 5. Fix the biggest difference first. Run the check again.
 
@@ -196,7 +196,7 @@ Read `references/ship.md`. In short:
 ## Done means proof
 
 Never say a world is done without:
-- The final `.world-check/contact-sheet.png` with no Must fix items.
+- The final run's `.world-check/run-*/contact-sheet.png` with no Must fix items.
 - The hero shot next to its closest reference.
 - The slow-motion strip, if anything moves.
 - A list of what still differs from the references and why it was left.

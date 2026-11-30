@@ -16,6 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { createOutputDirectory, contactSheetHtml } from './world-check-report.mjs';
 
 // ---------- args ----------
 const args = process.argv.slice(2);
@@ -30,7 +31,7 @@ if (!URL_ || URL_ === true) {
   console.error('world-check: --url is required, e.g. --url http://localhost:5173');
   process.exit(2);
 }
-const OUT = path.resolve(opt('out', '.world-check'));
+const OUTPUT_ROOT = path.resolve(opt('out', '.world-check'));
 const REFS = opt('refs', 'refs');
 const [W, H] = String(opt('size', '1280x720')).split('x').map(Number);
 const WAIT = Number(opt('wait', 4000));
@@ -58,8 +59,7 @@ if (!chromium) {
   process.exit(2);
 }
 
-fs.rmSync(OUT, { recursive: true, force: true });
-fs.mkdirSync(path.join(OUT, 'shots'), { recursive: true });
+const OUT = createOutputDirectory(OUTPUT_ROOT);
 
 const launchArgs = ['--ignore-gpu-blocklist', '--enable-gpu-rasterization', '--enable-unsafe-swiftshader', '--autoplay-policy=no-user-gesture-required'];
 async function launch() {
@@ -348,29 +348,8 @@ if (motionDiff) {
 }
 
 // ---------- contact sheet ----------
-const sheet = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1 });
-const card = (src, label, sub = '') => `<figure><img src="${src}"><figcaption><b>${label}</b>${sub ? ` · ${sub}` : ''}</figcaption></figure>`;
-const metricLine = (m) => `bright ${m.brightness} · contrast ${m.contrast} · sat ${m.saturation}`;
-const html = `<!doctype html><html><head><style>
-  body{margin:0;padding:28px;background:#0e0f11;color:#e8e6e1;font:14px/1.4 ui-sans-serif,system-ui,sans-serif}
-  h1{font-size:20px;margin:0 0 4px} h2{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#9a968e;margin:26px 0 10px}
-  .meta{color:#9a968e;margin-bottom:6px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:14px}
-  .strip{display:grid;grid-template-columns:repeat(8,1fr);gap:6px}
-  figure{margin:0;background:#17181b;border-radius:8px;overflow:hidden}
-  img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover}
-  figcaption{padding:8px 10px;color:#b8b4ac;font-size:12px}
-  .flags{background:#17181b;border-radius:8px;padding:12px 16px;margin:0} .flags li{margin:3px 0}
-  .bad{color:#ff8a7a}.warn{color:#f2c46d}.ok{color:#8fd19e}
-</style></head><body>
-<h1>world-check</h1>
-<div class="meta">${target.toString()} · ${W}x${H} · ${softwareGL ? 'software GL' : `${perf.fps} fps`} · ${new Date().toISOString().slice(0, 16).replace('T', ' ')}</div>
-<ul class="flags">${hard.map((f) => `<li class="bad">✕ ${f}</li>`).join('')}${warn.map((f) => `<li class="warn">! ${f}</li>`).join('')}${!hard.length && !warn.length ? '<li class="ok">No automatic flags. Now judge it by eye against the references.</li>' : ''}</ul>
-<h2>Your world</h2>
-<div class="grid">${shots.map((s) => card(toDataUrl(s.file), s.name, metricLine(s.m))).join('')}</div>
-${refMetrics.length ? `<h2>References</h2><div class="grid">${refMetrics.map((r) => card(toDataUrl(r.file), path.basename(r.file), metricLine(r.m))).join('')}</div>` : ''}
-${motion.length ? `<h2>Slow motion · 0.25x</h2><div class="strip">${motion.map((f, i) => `<figure><img src="${toDataUrl(f)}"><figcaption>${i + 1}</figcaption></figure>`).join('')}</div>` : ''}
-</body></html>`;
+const sheet = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: 1, javaScriptEnabled: false });
+const html = contactSheetHtml({ target, W, H, softwareGL, perf, hard, warn, shots, refMetrics, motion, toDataUrl });
 await sheet.setContent(html, { waitUntil: 'load' });
 await sheet.screenshot({ path: path.join(OUT, 'contact-sheet.png'), fullPage: true });
 
@@ -410,5 +389,6 @@ const md = [
 fs.writeFileSync(path.join(OUT, 'report.md'), md);
 
 console.log(md);
+console.log(`Report: ${path.join(OUT, 'report.md')}`);
 console.log(`Contact sheet: ${path.join(OUT, 'contact-sheet.png')}`);
 process.exit(hard.length || (STRICT && warn.length) ? 1 : 0);

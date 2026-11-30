@@ -72,7 +72,7 @@ node skills/world-taste/scripts/world-check.mjs --url http://localhost:5173 --re
 
 It flags blank frames, crashes and missing assets, a camera under the terrain, flat or blown-out light, crushed blacks, one green
 across every plant, oversaturation, frames far off from the references, rendering below full resolution, and motion
-that freezes or falls apart at 0.25x. Then the agent reads `.world-check/contact-sheet.png` to catch what numbers
+that freezes or falls apart at 0.25x. Each run writes to a fresh `.world-check/run-*/` folder and prints the report and contact-sheet paths, preserving existing files and earlier runs. Then the agent reads that run's `contact-sheet.png` to catch what numbers
 cannot: grey shadows, plastic water, wrong scale.
 
 Try the example: `npx serve examples/meadow-lake`, then open `/?cam=shore`.
