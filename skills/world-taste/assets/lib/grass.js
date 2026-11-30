@@ -158,7 +158,7 @@ function createBladeMaterial({ pal, u, wind, lit }) {
   const rim = color.mul(vec3(1.7, 1.28, 0.46)).mul(u.sunVisible.mul(0.2)).mul(into).mul(pow(h, 2.6)).mul(0.4).mul(lowSun).mul(lit);
   const glow = pow(h, 2.0).mul(0.5);
   m.thin = {
-    transmit: color.mul(vec3(1.35, 1.12, 0.5)).mul(glow).mul(u.lamps.mul(0.78).oneMinus()),
+    transmit: color.mul(vec3(1.35, 1.12, 0.5)).mul(glow).mul(u.lamps.mul(0.78).oneMinus()).mul(lit),
     wrap: 0.24,
     sky,
     rim,
