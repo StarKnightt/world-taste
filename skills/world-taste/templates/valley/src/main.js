@@ -49,8 +49,10 @@ async function boot() {
   const wind = createWind({ g, textures });
 
   await loader.stage('land');
+  const patches = [].concat(world.GRASS);              // one grass patch, or several
+  if (world.MIST_LEVEL !== undefined) atmosphere.uniforms.valleyBase.value = world.MIST_LEVEL;   // where valley mist pools
   const terrain = createTerrain({
-    heightAt: world.heightAt, size: 9000, segments: 768, center: world.GRASS.center, waterLevel: world.WATER?.level ?? null,
+    heightAt: world.heightAt, size: 9000, segments: 768, center: world.CENTER ?? patches[0].center, waterLevel: world.WATER?.level ?? null,
     noise: world.noise, textures, atmosphere, sunAzimuth: world.SUN_AZIMUTH, palette: world.PALETTE,
   });
   scene.add(terrain.mesh);
@@ -60,11 +62,13 @@ async function boot() {
   }
 
   await loader.stage('grass');
-  const grass = createGrass({
-    ...world.GRASS, heightAt: world.heightAt, noise: world.noise, atmosphere, wind,
-    densityAt: (x, z) => world.grassAt(x, z, terrain.slopeAt(x, z)), palette: world.GRASS_PALETTE,
+  patches.forEach((patch, i) => {
+    const grass = createGrass({
+      ...patch, heightAt: world.heightAt, noise: world.noise, atmosphere, wind, seed: 7 + i,
+      densityAt: (x, z) => world.grassAt(x, z, terrain.slopeAt(x, z)), palette: world.GRASS_PALETTE,
+    });
+    scene.add(grass.group);
   });
-  scene.add(grass.group);
 
   await loader.stage('trees');
   const trees = createTrees({
@@ -72,14 +76,16 @@ async function boot() {
       bounds: [-1500, -1500, 1500, 1500], spacing: 11, noise: world.noise,
       accept: (x, z) => world.treeAt(x, z, terrain.slopeAt(x, z)), pick: world.treeSpecies,
     }),
-    heightAt: world.heightAt, atmosphere, wind, lod: { center: world.GRASS.center, distance: 450 },
+    heightAt: world.heightAt, atmosphere, wind, lod: { center: world.CENTER ?? patches[0].center, distance: 450 },
   });
   scene.add(trees.group);
   const props = createProps({ THREE, scene, world, atmosphere, tod, terrain }) || {};
 
   let envDirty = true;
+  // Camera heights are above the ground, or above the water where there is water.
+  const surfaceAt = (x, z) => Math.max(world.heightAt(x, z), world.WATER?.level ?? -Infinity);
   const director = createDirector({
-    camera, presets: world.PRESETS, heightAt: world.heightAt, element: canvas,
+    camera, presets: world.PRESETS, heightAt: surfaceAt, element: canvas,
     onCut: (name, preset) => {
       if (preset.time !== undefined && !params.has('time')) { tod.set(preset.time); envDirty = true; }
       lighting.cameraChanged();

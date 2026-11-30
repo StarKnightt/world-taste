@@ -29,8 +29,9 @@ export function heightAt(x, z) {
   const rolling = n.fbm(x / 170, z / 170, 4) * 7 * (0.5 + smoothstep(0, 250, across));
   const ends = Math.pow(Math.max(0, Math.abs(z) - 2200) / 600, 1.5) * 300;
   const d = Math.hypot(x - LAKE.center[0], z - LAKE.center[1]);
-  const bowl = -smoothstep(LAKE.radius * 1.25, LAKE.radius * 0.3, d + n.fbm(x / 60, z / 60, 2) * 30) * 9;
-  return walls + ridges + rolling + ends + bowl;
+  const bowl = -smoothstep(LAKE.radius * 1.25, LAKE.radius * 0.3, d + n.fbm(x / 60, z / 60, 2) * 30) * 12;
+  // The floor stands a few metres above the lake, so only the bowl holds water (no stray puddles up the valley).
+  return 3 + walls + ridges + Math.abs(rolling) * 0.6 + rolling * 0.4 + ends + bowl;
 }
 
 export const WATER = { level: LAKE.level, bounds: [LAKE.center[0] - 220, LAKE.center[1] - 220, LAKE.center[0] + 220, LAKE.center[1] + 220] };
@@ -62,12 +63,17 @@ export function treeSpecies(x, z, rng) {
 export const PALETTE = {};
 export const GRASS_PALETTE = {};
 
+// One grass patch around the place the cameras look at (or an array of patches). Past the radius the terrain
+// material carries the grass alone.
 export const GRASS = { center: [10, 0], radius: 85, density: 34, height: [0.3, 0.7] };
+// Height (m) where the valley mist is at full strength; it thins by e every 19 m above. -30 is a light haze for
+// cameras near the ground; raising it toward the camera height turns the haze into a wall, so move it in small steps.
+export const MIST_LEVEL = -30;
 
 // A gentle finish: a touch of blue in the shadows, a touch of warmth in the highlights.
 export const GRADE = { saturation: 0.98, contrast: 1.04, lift: [0.004, 0.007, 0.016], gain: [1.02, 1.0, 0.97] };
 
-// Five cameras, keys 1-5. Every y is metres above the ground under that point.
+// Five cameras, keys 1-5. Every y is metres above the ground (or the water) under that point.
 export const PRESETS = {
   hero: { label: 'By the lake', position: [-28, 1.4, -40], target: [40, 6, 400], fov: 42, to: { position: [-22, 1.5, -34] } },
   wide: { label: 'Over the valley', position: [-260, 70, -520], target: [40, 10, 300], fov: 38, to: { position: [-200, 75, -480] } },
