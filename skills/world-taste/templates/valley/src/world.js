@@ -52,6 +52,11 @@ export function treeAt(x, z, slope) {
   return Math.max(smoothstep(110, 260, across) * smoothstep(0.42, 0.25, slope), shore) * smoothstep(520, 300, h);
 }
 
+/** Canopy painted on the ground: far slopes read as forest where single trees would be thinner than a pixel. */
+export function forestAt(x, z, slope) {
+  return treeAt(x, z, slope) * smoothstep(250, 600, Math.hypot(x - GRASS.center[0], z - GRASS.center[1]));
+}
+
 export function treeSpecies(x, z, rng) {
   const nearWater = Math.hypot(x - LAKE.center[0], z - LAKE.center[1]) < LAKE.radius * 1.7;
   if (nearWater) return rng.chance(0.65) ? 'birch' : 'pine';

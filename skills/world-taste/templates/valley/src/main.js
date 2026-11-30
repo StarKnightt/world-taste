@@ -53,7 +53,7 @@ async function boot() {
   if (world.MIST_LEVEL !== undefined) atmosphere.uniforms.valleyBase.value = world.MIST_LEVEL;   // where valley mist pools
   const terrain = createTerrain({
     heightAt: world.heightAt, size: 9000, segments: 768, center: world.CENTER ?? patches[0].center, waterLevel: world.WATER?.level ?? null,
-    noise: world.noise, textures, atmosphere, sunAzimuth: world.SUN_AZIMUTH, palette: world.PALETTE,
+    noise: world.noise, textures, atmosphere, sunAzimuth: world.SUN_AZIMUTH, palette: world.PALETTE, forestAt: world.forestAt,
   });
   scene.add(terrain.mesh);
   if (world.WATER) {
