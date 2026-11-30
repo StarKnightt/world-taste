@@ -66,7 +66,9 @@ export function createWater({
     const mirrored = sky.toVar();
     if (mirrorNode) {
       // Tilting the surface turns a reflection far more up and down than sideways: long vertical streaks.
-      const uvR = vec2(screenUV.x.add(s.x.mul(0.05)), screenUV.y.add(s.y.mul(0.35))).clamp(0.002, 0.998);
+      // The reflector's render is mirrored left to right (three samples it at screenUV.flipX()), so x is flipped
+      // here too. Sampled at plain screenUV, every reflection sat on the wrong side of the frame.
+      const uvR = vec2(float(1).sub(screenUV.x).add(s.x.mul(0.05)), screenUV.y.add(s.y.mul(0.35))).clamp(0.002, 0.998);
       const sampled = mirrorNode.sample(uvR).toVar();
       mirrored.assign(mix(sky, sampled.rgb, sampled.a));
     }
