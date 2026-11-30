@@ -7,7 +7,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, vec2, vec3, float, attribute, positionWorld, positionView, cameraPosition, normalGeometry, texture,
-  mix, smoothstep, max, dot, pow, normalize, transformNormalToView, vertexColor, diffuseColor,
+  mix, smoothstep, max, min, dot, pow, normalize, transformNormalToView, vertexColor, diffuseColor,
 } from 'three/tsl';
 import { SunlitGroundMaterial } from './groundlight.js';
 import { lin, smoothstep as ss, clamp } from './core.js';
@@ -34,10 +34,11 @@ export const GROUND_PALETTE = {
  * @param detail     share of vertices kept evenly spaced; the rest crowd toward the centre (0.04..0.3)
  * @param forestAt   (x, z, slope) => 0..1 canopy cover, or null. Paints far slopes as forest, so mountains read as
  *                   wooded beyond the distance where real trees are worth drawing (trees as thin as a pixel streak).
+ * @param castShadow false skips the terrain in the shadow cascades (fine at dusk, when a sun line shades the valley).
  */
 export function createTerrain({
   heightAt, size = 3000, segments = 640, center = [0, 0], waterLevel = null,
-  palette = {}, noise = null, textures, atmosphere, sunAzimuth = 0, detail = 0.08, forestAt = null,
+  palette = {}, noise = null, textures, atmosphere, sunAzimuth = 0, detail = 0.08, forestAt = null, castShadow = true,
 }) {
   const pal = Object.fromEntries(Object.entries({ ...GROUND_PALETTE, ...palette }).map(([k, v]) => [k, lin(v)]));
   const n = segments + 1;
@@ -94,14 +95,16 @@ export function createTerrain({
       tmp[c] = g * grass + (shore > 0.5 ? pal.shore[c] : pal.soil[c]) * soil + pal.rock[c] * rock;
       tmp[c] *= 1 + fine * 0.25;
     }
+    let f = 0;
     if (forestAt) {
       // Canopy from afar: clumps of darker and lighter crowns, never one flat green.
-      const f = clamp(forestAt(x, z, slope), 0, 1) * (1 - rock * 0.6);
+      f = clamp(forestAt(x, z, slope), 0, 1) * (1 - rock * 0.6);
       const clump = noise ? 0.7 + 0.6 * ss(-0.4, 0.4, noise.fbm(x / 41, z / 41, 3)) : 1;
       for (let c = 0; c < 3; c++) tmp[c] += (pal.forest[c] * clump - tmp[c]) * f;
     }
     col.set(tmp, v * 3);
-    wts.set([grass, soil, rock, wet], v * 4);
+    // Under the forest the turf and soil marks go (the shader's bracken, scrub and outcrops would paint over it).
+    wts.set([grass * (1 - f), soil * (1 - f), rock, wet], v * 4);
   }
   geometry.setAttribute('color', new THREE.BufferAttribute(col, 3));
   geometry.setAttribute('aWeights', new THREE.BufferAttribute(wts, 4));
@@ -110,7 +113,9 @@ export function createTerrain({
   const material = createGroundMaterial({ textures, atmosphere, sunAzimuth });
   const mesh = new THREE.Mesh(geometry, material);
   mesh.receiveShadow = true;
-  mesh.castShadow = true;
+  // With a sun line set (dusk), the ridges' shade comes from it, and the terrain's own shadow pass (the largest mesh,
+  // drawn once per cascade) is skipped.
+  mesh.castShadow = castShadow;
   mesh.name = 'terrain';
 
   const eps = 0.5;
@@ -170,7 +175,7 @@ export function createGroundMaterial({ textures, atmosphere, sunAzimuth = 0 }) {
     c.assign(mix(c, c.mul(vec3(0.68, 0.66, 0.55)), smoothstep(0.58, 0.74, thin).mul(grass).mul(0.6)));
 
     // Rough hillsides are a patchwork: rust bracken, dark olive scrub, and rock showing through the turf.
-    const steep = smoothstep(0.03, 0.16, float(1).sub(normalGeometry.y)).mul(float(1).sub(rock)).toVar();
+    const steep = smoothstep(0.03, 0.16, float(1).sub(normalGeometry.y)).mul(min(grass.add(soil), 1)).toVar();
     const bracken = smoothstep(0.52, 0.66, turnedB.r.mul(0.55).add(tussock.mul(0.45)));
     c.assign(mix(c, vec3(0.17, 0.082, 0.021).mul(n8.g.add(0.5)), bracken.mul(steep).mul(0.7)));
     const scrub = smoothstep(0.55, 0.68, thin.mul(0.5).add(n32.g.mul(0.5)));
@@ -220,8 +225,9 @@ export function createGroundMaterial({ textures, atmosphere, sunAzimuth = 0 }) {
   const into = pow(max(dot(toEye.negate(), u.sunDir), 0), 5);
   material.sunlit.glow = diffuseColor.rgb.mul(into.mul(weights.x.mul(0.6)).mul(0.11)).mul(u.sunVisible);
 
-  // Warm light thrown back by the sunlit land all round, so ground in shadow keeps its own colour.
-  material.emissiveNode = albedo.mul(u.bounce).mul(0.75);
+  // Warm light thrown back by the sunlit land all round, so ground in shadow keeps its own colour. Below the sun
+  // line nothing near is sunlit, so the bounce goes too and the shade stays blue.
+  material.emissiveNode = albedo.mul(u.bounce).mul(0.75).mul(atmosphere.sunlineAt);
   material.aoNode = u.groundFill;
   return material;
 }

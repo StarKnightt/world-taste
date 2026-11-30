@@ -38,9 +38,12 @@ export function createLighting({ scene, camera, renderer, atmosphere, splits = [
   csm.fade = true;
   csm._init({ camera, renderer });    // pin the cascades to the one cinematic camera
 
+  // Below the sun line (atmosphere.uniforms.sunline) the valley is in the far ridge's shade, at any distance.
+  const sunline = atmosphere.sunlineAt;
+
   sun.shadow.shadowNode = Fn((builder) => {
     const horizon = builder.material.userData?.horizonNode;
-    const cascaded = vec4(csm);
+    const cascaded = vec4(csm).mul(vec4(sunline, sunline, sunline, 1));
     return horizon ? cascaded.mul(vec4(horizon, horizon, horizon, 1)) : cascaded;
   })();
 

@@ -58,7 +58,7 @@ export function createGrass({
   group.name = 'grass';
   const rng = new Rng(seed);
   const geometry = bladeGeometry();
-  const material = createBladeMaterial({ pal, u, wind });
+  const material = createBladeMaterial({ pal, u, wind, lit: atmosphere.sunlineAt });
 
   const tiles = Math.ceil((radius * 2) / tile);
   let total = 0;
@@ -109,7 +109,7 @@ export function createGrass({
   return { group, material, count: total };
 }
 
-function createBladeMaterial({ pal, u, wind }) {
+function createBladeMaterial({ pal, u, wind, lit }) {
   const m = new BladeMaterial({ side: THREE.DoubleSide });
   const blade = attribute('aBlade', 'vec2');
   const root = attribute('aRoot', 'vec4');
@@ -151,10 +151,11 @@ function createBladeMaterial({ pal, u, wind }) {
   // The blades shade their own feet.
   m.aoNode = mix(float(0.42), float(1), smoothstep(0.0, 0.7, h));
 
+  // Below the sun line (dusk) the meadow is in shade: none of the sun's warm terms reach it.
   const into = pow(dot(normalize(positionWorld.sub(cameraPosition)), u.sunDir).saturate(), 4);
   const lowSun = smoothstep(0.2, 0.03, u.sunDir.y).mul(1.5).add(1);
-  const sky = mix(u.mid, u.zenith, 0.2).mul(0.5).add(u.horizonSun.mul(u.sunVisible.mul(0.1).add(0.1))).add(u.bounce.mul(1.4)).mul(u.groundFill);
-  const rim = color.mul(vec3(1.7, 1.28, 0.46)).mul(u.sunVisible.mul(0.2)).mul(into).mul(pow(h, 2.6)).mul(0.4).mul(lowSun);
+  const sky = mix(u.mid, u.zenith, 0.2).mul(0.5).add(u.horizonSun.mul(u.sunVisible.mul(0.1).add(0.1)).add(u.bounce.mul(1.4)).mul(lit)).mul(u.groundFill);
+  const rim = color.mul(vec3(1.7, 1.28, 0.46)).mul(u.sunVisible.mul(0.2)).mul(into).mul(pow(h, 2.6)).mul(0.4).mul(lowSun).mul(lit);
   const glow = pow(h, 2.0).mul(0.5);
   m.thin = {
     transmit: color.mul(vec3(1.35, 1.12, 0.5)).mul(glow).mul(u.lamps.mul(0.78).oneMinus()),
@@ -164,7 +165,7 @@ function createBladeMaterial({ pal, u, wind }) {
     depth: mix(float(0.45), float(1), smoothstep(0.1, 0.8, h)),
     fill: u.groundFill.mul(0.5).add(0.5),
   };
-  m.emissiveNode = color.mul(mix(u.mid, u.horizonSun, u.sunVisible.mul(0.45))).mul(0.2).mul(h.mul(0.8).add(0.2)).mul(u.groundFill);
+  m.emissiveNode = color.mul(mix(u.mid, u.horizonSun, u.sunVisible.mul(0.45).mul(lit))).mul(0.2).mul(h.mul(0.8).add(0.2)).mul(u.groundFill);
   m.receivedShadowPositionNode = positionWorld.add(vec3(0, 0.07, 0));
   return m;
 }

@@ -28,6 +28,10 @@ export function createAtmosphere({ renderer, scene, textures, sunAzimuth = 0, ha
   const u = {
     sunDir: g(new THREE.Vector3(0, 0.15, 1)),     // true direction toward the sun (may dip below the horizon)
     lightDir: g(new THREE.Vector3(0, 0.15, 1)),   // direction of the key light (never below 1.8°)
+    // The sun line: in a valley the far ridge shades everything below a height, and only the tops keep the last
+    // sun (the warm band on the peaks at dusk). Sunlight reaches only above `sunline` metres, rising toward the
+    // sun by `sunlineTilt` m per m, over a ragged edge `sunlineSoft` m deep. Off by default (-1e5).
+    sunline: g(-1e5), sunlineSoft: g(30), sunlineTilt: g(0),
     sunTan: g(0.15),                              // tan(true elevation), compared with baked horizon tangents
     sunColor: g(new THREE.Color()),
     sunIntensity: g(5),
@@ -57,7 +61,8 @@ export function createAtmosphere({ renderer, scene, textures, sunAzimuth = 0, ha
     const side = pow(toward, 3);
     const base = mix(u.fogAway, u.fogSun, side).toVar();
     const mu = max(dot(rd, u.sunDir), 0).toVar();
-    base.addAssign(u.glow.mul(pow(mu, 7).mul(0.2).add(pow(mu, 48).mul(0.45))).mul(u.glowStrength));
+    // Forward scattering stays near the sun: a wide lobe washed every slope on the sun side orange.
+    base.addAssign(u.glow.mul(pow(mu, 14).mul(0.14).add(pow(mu, 48).mul(0.45))).mul(u.glowStrength));
     return base;
   });
 
@@ -267,8 +272,19 @@ export function createAtmosphere({ renderer, scene, textures, sunAzimuth = 0, ha
     u.groundFill.value = p.groundFill;
   }
 
+  // The sun line as a 0..1 node: 1 where the sun still reaches (above `sunline`), 0 in the far ridge's shade. A
+  // ragged edge, so it reads as a ridge's shadow and not a ruler. The sun's shadow and the warm bounce both use it.
+  const sunlineAt = Fn(() => {
+    const p = positionWorld;
+    const toward = dot(p.xz, normalize(u.lightDir.xz.add(vec2(1e-5, 0))));
+    const ragged = sin(p.x.mul(0.011).add(sin(p.z.mul(0.017)).mul(2))).mul(sin(p.z.mul(0.009).sub(p.x.mul(0.004)))).mul(1.6);
+    const edge = u.sunline.add(toward.mul(u.sunlineTilt)).add(ragged.mul(u.sunlineSoft));
+    return smoothstep(u.sunlineSoft.negate(), u.sunlineSoft, p.y.sub(edge));
+  })();
+
   return {
     uniforms: u,
+    sunlineAt,
     hazeColor,
     aerialAt,
     skyReflect,
