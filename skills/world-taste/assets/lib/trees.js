@@ -7,7 +7,9 @@ import * as THREE from 'three/webgpu';
 import {
   Fn, vec3, vec4, float, attribute, texture, uv, positionLocal, normalize, mix, smoothstep, sin, instanceIndex, hash,
   transformNormalToView, max, fwidth, positionWorld, cameraPosition, dot, pow, normalGeometry, positionGeometry,
+  dFdx, dFdy, length, log2,
 } from 'three/tsl';
+import { LAYER } from './globals.js';
 import { ThinMaterial } from './shading.js';
 import { Rng, lin } from './core.js';
 
@@ -206,10 +208,18 @@ function leafMaterial(spec, map, atmosphere, wind) {
   // Sunlit top of the crown a little yellower; each tree its own shade.
   const tint = mix(vec3(leaf), vec3(dry), crown.w.mul(0.35).add(own.mul(0.35)));
   const shade = tex.r.mul(1.1).add(0.25);
-  const alpha = tex.a.sub(0.45).div(max(fwidth(tex.a), 0.03)).add(0.5).saturate();
+  // Mipmaps average the leaf alpha down with distance, so an alpha-tested crown thins to nothing and leaves its
+  // trunk standing alone (a forest of pixel streaks). Scale alpha up by the mip level to keep the crown's coverage,
+  // then sharpen the edge to one pixel.
+  const texel = uv().mul(map.image.width);
+  const mip = max(log2(max(length(dFdx(texel)), length(dFdy(texel)))), 0);
+  const a = tex.a.mul(mip.mul(0.25).add(1));
+  const alpha = a.sub(0.45).div(max(fwidth(a), 0.03)).add(0.5).saturate();
   m.colorNode = vec4(tint.mul(shade).mul(mix(float(0.55), float(1), smoothstep(0, 0.6, crown.w))), alpha);
   m.alphaTest = 0.5;
-  m.alphaToCoverage = true;
+  // No alphaToCoverage: the water's mirror renders without MSAA, and there it turned every crown into bright
+  // speckles across the reflection. The sharpened alpha above keeps edges clean enough under MSAA anyway.
+  m.alphaToCoverage = false;
   // Out from the crown's centre, a little of the card's own facing kept for texture. positionGeometry is the
   // prototype's own space (trees are not rotated, so it is world-aligned); positionLocal inside an instanced
   // mesh is already moved and scaled by the instance.
@@ -277,6 +287,8 @@ export function createTrees({ trees, heightAt, atmosphere, wind, species = {}, v
     });
     for (const mesh of [trunkMesh, leafMesh]) {
       mesh.castShadow = far !== '1' || mesh === leafMesh;
+      // A far tree in a half-resolution mirror is sub-pixel noise: leave it out of reflections.
+      if (far === '1') mesh.layers.set(LAYER.NO_REFLECT);
       mesh.receiveShadow = true;
       mesh.computeBoundingSphere();
       group.add(mesh);
