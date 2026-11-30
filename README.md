@@ -19,9 +19,14 @@ train ride and a handmade paper town, each with the brief that made it, the refe
 caught, shows the quality bar and the range. None of it is content to copy: your brief and your references decide the
 world.
 
-It runs on your machine only: Markdown instructions and two small scripts, no telemetry, no API keys. The browser check
-opens only your local dev server and writes screenshots to `.world-check/`. Reference photos go into `refs/` with their
-credits and never ship in the build.
+It also carries a working start: a small kit of WebGPU modules taken from the train (sky and time of day, fog, sun and
+shadows, terrain, grass, trees, water, post-processing, a camera director and a loading screen), a valley template that
+wires them together, a script that fetches free-licence reference photos for every camera, and a capture script that
+puts a still from every camera next to its references.
+
+It runs on your machine only: Markdown instructions and a few small scripts, no telemetry, no API keys. The browser
+check and the capture open only your local build and write screenshots next to it. The refs script talks only to
+Wikimedia Commons. Reference photos go into `refs/` with their credits and never ship in the build.
 
 ## Install
 
@@ -54,10 +59,17 @@ skills/world-taste/
 |   |-- check.md             how to wire the browser check and read its report
 |   `-- ship.md              recording mode, the hero start, README and asset licences
 |-- assets/
-|   `-- gallery/             frames from The Golden Line and Paper Snow, the quality bar;
-|                            gallery/refs/: the real photos behind them, with credits and licences;
-|                            gallery/range/: six AI-generated direction frames of other places, clearly labelled
+|   |-- gallery/             frames from The Golden Line and Paper Snow, the quality bar;
+|   |                        gallery/refs/: the real photos behind them, with credits and licences;
+|   |                        gallery/range/: six AI-generated direction frames of other places, clearly labelled
+|   `-- lib/                 the kit (three.js WebGPU + TSL, MIT): sky and time of day, fog, sun and shadows,
+|                            terrain, grass, trees, water, post, camera director, loading screen
+|-- templates/
+|   `-- valley/              a valley at golden hour on the kit: cameras on keys 1-5, vite + singlefile build
 `-- scripts/
+    |-- new-world.mjs        starts a project from a template, with the kit and scripts copied in
+    |-- refs.mjs             2-3 free-licence reference photos per camera from Wikimedia Commons, with credits
+    |-- capture.mjs          a still from every camera preset of a built world, next to its references
     |-- world-check.mjs      the browser check: fixed-camera shots, measurements, flags, contact sheet
     `-- world-taste-hook.js  drop-in fixed cameras so every check takes the same shots
 examples/meadow-lake/        a small world built from the recipes
@@ -74,6 +86,19 @@ It flags blank frames, crashes and missing assets, a camera under the terrain, f
 across every plant, oversaturation, frames far off from the references, rendering below full resolution, and motion
 that freezes or falls apart at 0.25x. Each run writes to a fresh `.world-check/run-*/` folder and prints the report and contact-sheet paths, preserving existing files and earlier runs. Then the agent reads that run's `contact-sheet.png` to catch what numbers
 cannot: grey shadows, plastic water, wrong scale.
+
+To start a new outdoor world from the kit:
+
+```bash
+node skills/world-taste/scripts/new-world.mjs my-world
+cd my-world
+pnpm install && pnpm exec playwright install chromium
+node tools/refs.mjs --plan refs-plan.json     # reference photos for each camera, into refs/
+pnpm dev                                      # keys 1-5 cameras, C director, drag to look
+pnpm build && pnpm capture                    # stills and side-by-side sheets in stills/
+```
+
+Change `src/world.js` (land, hour, cameras) and `src/props.js` (what stands in it); the kit stays as it is.
 
 Try the example: `npx serve examples/meadow-lake`, then open `/?cam=shore`.
 
