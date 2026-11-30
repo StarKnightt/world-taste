@@ -13,6 +13,9 @@ export const COLOR_KEYS = [
 
 // t, then numbers, then sRGB colours. `groundFill` scales how much sky light reaches the ground and the
 // crop (they shade themselves): low while the sun is up, so that sunlit and shaded ground stand well apart.
+// From sunset on, the sky is the main light. Lambert divides the hemisphere's irradiance by pi, so at an intensity
+// near 1 sky-lit ground sat 4-5 stops under the sky and shadows went black; dusk photos keep it 2-3 stops under,
+// lit blue. Hence hemiIntensity 2-3 after sunset, and a ground colour that is not near black.
 export const GOLDEN_TO_NIGHT = [
   {
     t: 0.0, sunElevation: 11.0, sunIntensity: 5.4, hemiIntensity: 1.0, groundFill: 0.64, fogDensity: 0.00019, valleyDensity: 0.0017,
@@ -27,25 +30,25 @@ export const GOLDEN_TO_NIGHT = [
     fogSun: 0xea9f68, fogAway: 0xa19dac, hemiSky: 0x93a8d2, hemiGround: 0x7f5b3c, cloudLit: 0xffc08a, cloudShade: 0x7f7890,
   },
   {
-    t: 0.46, sunElevation: 1.8, sunIntensity: 2.9, hemiIntensity: 1.12, groundFill: 0.84, fogDensity: 0.00022, valleyDensity: 0.0022,
+    t: 0.46, sunElevation: 1.8, sunIntensity: 2.9, hemiIntensity: 1.9, groundFill: 0.84, fogDensity: 0.00022, valleyDensity: 0.0022,
     exposure: 1.12, lamps: 0.3, cloudAmount: 0.5, glow: 1.25, stars: 0,
     sunColor: 0xff7a34, skyZenith: 0x3d5880, skyMid: 0x8a8b92, skyHorizonSun: 0xff8c44, skyHorizonAway: 0x93809e, skyGlow: 0xff7a30,
-    fogSun: 0xd57a52, fogAway: 0x7a7494, hemiSky: 0x978cb4, hemiGround: 0x77492f, cloudLit: 0xff8d58, cloudShade: 0x584f73,
+    fogSun: 0xc48a72, fogAway: 0x7a7494, hemiSky: 0x8e92c2, hemiGround: 0x6a4f3e, cloudLit: 0xff8d58, cloudShade: 0x584f73,
   },
   {
-    t: 0.6, sunElevation: -1.2, sunIntensity: 0.62, hemiIntensity: 0.9, groundFill: 1.0, fogDensity: 0.00022, valleyDensity: 0.002,
+    t: 0.6, sunElevation: -1.2, sunIntensity: 0.62, hemiIntensity: 2.7, groundFill: 1.0, fogDensity: 0.00022, valleyDensity: 0.002,
     exposure: 1.24, lamps: 0.78, cloudAmount: 0.5, glow: 0.9, stars: 0.08,
     sunColor: 0xff6a46, skyZenith: 0x233763, skyMid: 0x51598a, skyHorizonSun: 0xe8784e, skyHorizonAway: 0x5d628c, skyGlow: 0xf2663a,
-    fogSun: 0x9c6366, fogAway: 0x51587c, hemiSky: 0x6674ae, hemiGround: 0x332a33, cloudLit: 0xe97a6a, cloudShade: 0x353a5c,
+    fogSun: 0x8c6c7c, fogAway: 0x51587c, hemiSky: 0x6a7ab4, hemiGround: 0x3c3944, cloudLit: 0xe97a6a, cloudShade: 0x353a5c,
   },
   {
-    t: 0.78, sunElevation: -4.2, sunIntensity: 0.3, hemiIntensity: 0.84, groundFill: 1.0, fogDensity: 0.0002, valleyDensity: 0.0017,
+    t: 0.78, sunElevation: -4.2, sunIntensity: 0.3, hemiIntensity: 2.5, groundFill: 1.0, fogDensity: 0.0002, valleyDensity: 0.0017,
     exposure: 1.38, lamps: 1.0, cloudAmount: 0.46, glow: 0.55, stars: 0.4,
     sunColor: 0x8a8fd0, skyZenith: 0x142348, skyMid: 0x2e3d6c, skyHorizonSun: 0x9c6270, skyHorizonAway: 0x34426c, skyGlow: 0xb05a58,
-    fogSun: 0x584a66, fogAway: 0x2f3b61, hemiSky: 0x4d609c, hemiGround: 0x1d1c28, cloudLit: 0x84607a, cloudShade: 0x222b4a,
+    fogSun: 0x584a66, fogAway: 0x2f3b61, hemiSky: 0x4d609c, hemiGround: 0x2a2a38, cloudLit: 0x84607a, cloudShade: 0x222b4a,
   },
   {
-    t: 1.0, sunElevation: -7.5, sunIntensity: 0.26, hemiIntensity: 0.76, groundFill: 1.0, fogDensity: 0.00018, valleyDensity: 0.0014,
+    t: 1.0, sunElevation: -7.5, sunIntensity: 0.26, hemiIntensity: 1.9, groundFill: 1.0, fogDensity: 0.00018, valleyDensity: 0.0014,
     exposure: 1.5, lamps: 1.0, cloudAmount: 0.42, glow: 0.28, stars: 0.85,
     sunColor: 0x7c8cc8, skyZenith: 0x0b1634, skyMid: 0x1c2a54, skyHorizonSun: 0x574a6c, skyHorizonAway: 0x212e55, skyGlow: 0x5c4668,
     fogSun: 0x35344f, fogAway: 0x1f2a4a, hemiSky: 0x394c86, hemiGround: 0x141520, cloudLit: 0x453e60, cloudShade: 0x161d38,
