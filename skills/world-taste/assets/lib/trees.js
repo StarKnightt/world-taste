@@ -298,11 +298,13 @@ function leafMaterial(spec, map, atmosphere, wind, solidCrown = false) {
  * @param heightAt (x, z) => metres
  * @param species  extra or overriding species presets
  * @param variants prototypes per species (each grown from its own seed)
- * @param lod      { center: [x, z], distance, solid }: past `distance` from the centre trees use a mid model with
- *                 about a third of the cards; past `solid` (default 2 x distance) a closed low-poly crown. Fine for
- *                 worlds whose cameras stay around one place.
+ * @param lod      { center: [x, z], distance, solid, centers: [[x, z, distance?, solid?], ...] }: past `distance`
+ *                 from the centre trees use a mid model with about a third of the cards; past `solid` (default
+ *                 2 x distance) a closed low-poly crown. A tree takes the finest tier any centre gives it. Add each
+ *                 camera position to `centers` with small rings (say 80 and 250 m): a tier picked from one world
+ *                 centre alone puts low-poly crowns right in front of a camera that stands far from it.
  */
-export function createTrees({ trees, heightAt, atmosphere, wind, species = {}, variants = 3, seed = 3, lod = null }) {
+export function createTrees({ trees, heightAt, atmosphere, wind, species = {}, variants = 3, seed = 3, lod = null, farShadows = true }) {
   const all = { ...SPECIES, ...species };
   const group = new THREE.Group();
   group.name = 'trees';
@@ -310,8 +312,11 @@ export function createTrees({ trees, heightAt, atmosphere, wind, species = {}, v
   const maps = { conifer: leafTexture('conifer', seed + 1), broadleaf: leafTexture('broadleaf', seed + 2) };
   const buckets = new Map();
   for (const t of trees) {
-    const d = lod ? Math.hypot(t.x - lod.center[0], t.z - lod.center[1]) : 0;
-    const far = !lod ? 0 : d > (lod.solid ?? lod.distance * 2) ? 2 : d > lod.distance ? 1 : 0;
+    const tier = ([cx, cz, near = lod.distance, solid = lod.solid ?? lod.distance * 2]) => {
+      const d = Math.hypot(t.x - cx, t.z - cz);
+      return d > solid ? 2 : d > near ? 1 : 0;
+    };
+    const far = !lod ? 0 : Math.min(...[lod.center, ...(lod.centers ?? [])].filter(Boolean).map(tier));
     const key = `${t.species}:${Math.floor(rng.next() * variants)}:${far}`;
     if (!buckets.has(key)) buckets.set(key, []);
     buckets.get(key).push(t);
@@ -346,7 +351,8 @@ export function createTrees({ trees, heightAt, atmosphere, wind, species = {}, v
     for (const mesh of [trunkMesh, leafMesh]) {
       // Trunks past the near ring are hidden by their crowns; the cards of mid trees are the costliest thing
       // to draw into four shadow cascades and add nothing at that distance, so only near trees and solid crowns cast.
-      mesh.castShadow = far === '0' || (far === '2' && mesh === leafMesh);
+      // farShadows false drops the solid crowns too (at dusk, under a sun line, they stand in shade anyway).
+      mesh.castShadow = far === '0' || (farShadows && far === '2' && mesh === leafMesh);
       mesh.receiveShadow = true;
       mesh.computeBoundingSphere();
       group.add(mesh);
