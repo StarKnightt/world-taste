@@ -15,6 +15,10 @@ export const SEED = 1;
 export const SUN_AZIMUTH = 0.25;
 // Time of day 0..1 on the kit's GOLDEN_TO_NIGHT track: 0.1 golden hour, 0.46 sunset, 0.6 dusk, 0.78 blue hour.
 export const TIME = 0.12;
+// For a dusk world (TIME 0.45 and later) set a sun line: only ground above `height` metres keeps the last sun, the
+// valley below goes to blue shade, and the terrain and far trees skip the shadow pass. `soft` is the depth of the
+// ragged edge, `tilt` how fast the line climbs toward the sun (m per m). Golden hour needs none.
+// export const SUNLINE = { height: 250, soft: 35, tilt: 0.05 };
 
 const n = createNoise(SEED);
 export const noise = n;
@@ -56,6 +60,11 @@ export function treeAt(x, z, slope) {
 export function forestAt(x, z, slope) {
   return treeAt(x, z, slope) * smoothstep(250, 600, Math.hypot(x - GRASS.center[0], z - GRASS.center[1]));
 }
+
+// Tree scatter: a candidate every `spacing` m; clumping 1 groups them in stands with clearings (open country),
+// toward 0 closes them into continuous forest. Past `near` m from CENTER trees become sparse cards, past `solid`
+// closed low-poly crowns.
+export const TREES = { spacing: 11, clumping: 1, near: 250, solid: 550 };
 
 export function treeSpecies(x, z, rng) {
   const nearWater = Math.hypot(x - LAKE.center[0], z - LAKE.center[1]) < LAKE.radius * 1.7;

@@ -82,8 +82,12 @@ async function boot() {
       bounds: [-1500, -1500, 1500, 1500], spacing: world.TREES?.spacing ?? 11, clumping: world.TREES?.clumping ?? 1, noise: world.noise,
       accept: (x, z) => world.treeAt(x, z, terrain.slopeAt(x, z)), pick: world.treeSpecies,
     }),
-    heightAt: world.heightAt, atmosphere, wind,
-    lod: { center: world.CENTER ?? patches[0].center, distance: world.TREES?.near ?? 250, solid: world.TREES?.solid ?? 550 },
+    heightAt: world.heightAt, atmosphere, wind, farShadows: !world.SUNLINE,
+    // Full tiers round the centre, and small rings round each camera, so none has low-poly crowns in front of it.
+    lod: {
+      center: world.CENTER ?? patches[0].center, distance: world.TREES?.near ?? 250, solid: world.TREES?.solid ?? 550,
+      centers: Object.values(world.PRESETS).map((p) => [p.position[0], p.position[2], 80, 250]),
+    },
   });
   scene.add(trees.group);
   const props = createProps({ THREE, scene, world, atmosphere, tod, terrain }) || {};
