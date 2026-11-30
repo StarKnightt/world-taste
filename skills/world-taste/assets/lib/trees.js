@@ -9,7 +9,6 @@ import {
   transformNormalToView, max, fwidth, positionWorld, cameraPosition, dot, pow, normalGeometry, positionGeometry,
   dFdx, dFdy, length, log2,
 } from 'three/tsl';
-import { LAYER } from './globals.js';
 import { ThinMaterial } from './shading.js';
 import { Rng, lin } from './core.js';
 
@@ -188,6 +187,59 @@ function grow(spec, seed, sparse = 1) {
   return { trunk: bark.build(), leaves: leaves.build() };
 }
 
+/**
+ * The far model: a closed, jagged crown with no cards (40-100 triangles against several hundred). From a few
+ * hundred metres a forest of these reads as continuous woods, casts cheap shadows and reflects without alpha noise.
+ */
+function solid(spec, seed) {
+  const rng = new Rng(seed);
+  const bark = new Geo(), leaves = new Geo();
+  const H = 1, crownBase = H * (1 - spec.crown);
+  tube(bark, [V(0, 0, 0), V(0, crownBase + 0.1, 0)], [spec.radius * 0.06, spec.radius * 0.04], 3);
+  const sides = 9;
+  if (spec.kind === 'conifer') {
+    // Three overlapping skirts, each a cone with a ragged drooping hem, narrowing to the spire.
+    for (let t = 0; t < 3; t++) {
+      const y0 = crownBase + t * (H - crownBase) * 0.27, y1 = y0 + (H - crownBase) * (0.52 - t * 0.04);
+      const r = 0.21 * (1 - t * 0.27);
+      const f = (y0 - crownBase) / (H - crownBase);
+      const crown = { x: 0, y: (y0 + y1) / 2, z: 0, w: f };
+      const apex = leaves.vert(V(0, t === 2 ? H : y1, 0), V(0, 1, 0), 0.5, 1 + t, crown);
+      const ring = [];
+      for (let k = 0; k <= sides; k++) {
+        const a = (k / sides) * Math.PI * 2 + t * 0.7;
+        const rr = r * (k % 2 ? 0.72 : 1) * (0.9 + rng.next() * 0.2);
+        const droop = k % 2 ? 0 : r * 0.35;
+        ring.push(leaves.vert(V(Math.cos(a) * rr, y0 - droop, Math.sin(a) * rr), V(Math.cos(a), 0.55, Math.sin(a)).normalize(), k / sides * 3, t, crown));
+      }
+      for (let k = 0; k < sides; k++) leaves.idx.push(ring[k], apex, ring[k + 1]);
+    }
+  } else {
+    // A lumpy ellipsoid: latitude rings with per-vertex bulges, so the outline is never a smooth ball.
+    const cy = crownBase + (H - crownBase) * 0.55, ry = (H - crownBase) * 0.55, rx = 0.26;
+    const crown = { x: 0, y: cy, z: 0, w: 0.5 };
+    const rows = 5, grid = [];
+    for (let i = 0; i <= rows; i++) {
+      const phi = (i / rows) * Math.PI;
+      const row = [];
+      for (let k = 0; k <= sides; k++) {
+        const a = (k / sides) * Math.PI * 2;
+        const bulge = k === sides ? grid[i]?.[0]?.bulge ?? 1 : 0.82 + rng.next() * 0.3;
+        const d = V(Math.sin(phi) * Math.cos(a), Math.cos(phi), Math.sin(phi) * Math.sin(a));
+        const pnt = V(d.x * rx * bulge, cy + d.y * ry * bulge, d.z * rx * bulge);
+        row.push({ i: leaves.vert(pnt, d, k / sides * 3, i / rows * 2, { ...crown, w: (pnt.y - crownBase) / (H - crownBase) }), bulge });
+      }
+      row[sides].bulge = row[0].bulge;
+      grid.push(row);
+    }
+    for (let i = 0; i < rows; i++) for (let k = 0; k < sides; k++) {
+      const a = grid[i][k].i, b = grid[i + 1][k].i, c = grid[i][k + 1].i, d = grid[i + 1][k + 1].i;
+      leaves.idx.push(a, c, b, c, d, b);
+    }
+  }
+  return { trunk: bark.build(), leaves: leaves.build() };
+}
+
 // ------------------------------------------------------------------ materials
 function barkMaterial(spec) {
   const m = new THREE.MeshStandardNodeMaterial({ roughness: 0.95 });
@@ -198,7 +250,7 @@ function barkMaterial(spec) {
   return m;
 }
 
-function leafMaterial(spec, map, atmosphere, wind) {
+function leafMaterial(spec, map, atmosphere, wind, solidCrown = false) {
   const u = atmosphere.uniforms;
   const m = new ThinMaterial({ side: THREE.DoubleSide, roughness: 0.8 });
   const crown = attribute('aCrown', 'vec4');
@@ -215,11 +267,12 @@ function leafMaterial(spec, map, atmosphere, wind) {
   const mip = max(log2(max(length(dFdx(texel)), length(dFdy(texel)))), 0);
   const a = tex.a.mul(mip.mul(0.25).add(1));
   const alpha = a.sub(0.45).div(max(fwidth(a), 0.03)).add(0.5).saturate();
-  m.colorNode = vec4(tint.mul(shade).mul(mix(float(0.55), float(1), smoothstep(0, 0.6, crown.w))), alpha);
-  m.alphaTest = 0.5;
+  m.colorNode = vec4(tint.mul(shade).mul(mix(float(0.55), float(1), smoothstep(0, 0.6, crown.w))), solidCrown ? float(1) : alpha);
+  m.alphaTest = solidCrown ? 0 : 0.5;
   // No alphaToCoverage: the water's mirror renders without MSAA, and there it turned every crown into bright
   // speckles across the reflection. The sharpened alpha above keeps edges clean enough under MSAA anyway.
   m.alphaToCoverage = false;
+  if (solidCrown) m.side = THREE.FrontSide;
   // Out from the crown's centre, a little of the card's own facing kept for texture. positionGeometry is the
   // prototype's own space (trees are not rotated, so it is world-aligned); positionLocal inside an instanced
   // mesh is already moved and scaled by the instance.
@@ -245,8 +298,9 @@ function leafMaterial(spec, map, atmosphere, wind) {
  * @param heightAt (x, z) => metres
  * @param species  extra or overriding species presets
  * @param variants prototypes per species (each grown from its own seed)
- * @param lod      { center: [x, z], distance }: trees further than this from the centre use a far model with
- *                 about a third of the cards. Fine for worlds whose cameras stay around one place.
+ * @param lod      { center: [x, z], distance, solid }: past `distance` from the centre trees use a mid model with
+ *                 about a third of the cards; past `solid` (default 2 x distance) a closed low-poly crown. Fine for
+ *                 worlds whose cameras stay around one place.
  */
 export function createTrees({ trees, heightAt, atmosphere, wind, species = {}, variants = 3, seed = 3, lod = null }) {
   const all = { ...SPECIES, ...species };
@@ -256,7 +310,8 @@ export function createTrees({ trees, heightAt, atmosphere, wind, species = {}, v
   const maps = { conifer: leafTexture('conifer', seed + 1), broadleaf: leafTexture('broadleaf', seed + 2) };
   const buckets = new Map();
   for (const t of trees) {
-    const far = lod && Math.hypot(t.x - lod.center[0], t.z - lod.center[1]) > lod.distance ? 1 : 0;
+    const d = lod ? Math.hypot(t.x - lod.center[0], t.z - lod.center[1]) : 0;
+    const far = !lod ? 0 : d > (lod.solid ?? lod.distance * 2) ? 2 : d > lod.distance ? 1 : 0;
     const key = `${t.species}:${Math.floor(rng.next() * variants)}:${far}`;
     if (!buckets.has(key)) buckets.set(key, []);
     buckets.get(key).push(t);
@@ -268,9 +323,12 @@ export function createTrees({ trees, heightAt, atmosphere, wind, species = {}, v
     const [name, variant, far] = key.split(':');
     const spec = all[name];
     if (!spec) throw new Error(`unknown tree species ${name}`);
-    const { trunk, leaves } = grow(spec, seed * 101 + Number(variant) * 17 + name.length, far === '1' ? 0.45 : 1);
-    const mats = materials.get(name) ?? materials.set(name, [barkMaterial(spec), leafMaterial(spec, maps[spec.kind], atmosphere, wind)]).get(name);
-    const [barkMat, leafMat] = mats;
+    const protoSeed = seed * 101 + Number(variant) * 17 + name.length;
+    const { trunk, leaves } = far === '2' ? solid(spec, protoSeed) : grow(spec, protoSeed, far === '1' ? 0.45 : 1);
+    const mats = materials.get(name) ?? materials.set(name, [barkMaterial(spec), leafMaterial(spec, maps[spec.kind], atmosphere, wind),
+      leafMaterial(spec, maps[spec.kind], atmosphere, wind, true)]).get(name);
+    const [barkMat, cardMat, solidMat] = mats;
+    const leafMat = far === '2' ? solidMat : cardMat;
     const trunkMesh = new THREE.InstancedMesh(trunk, barkMat, list.length);
     const leafMesh = new THREE.InstancedMesh(leaves, leafMat, list.length);
     list.forEach((t, i) => {
@@ -286,9 +344,9 @@ export function createTrees({ trees, heightAt, atmosphere, wind, species = {}, v
       leafMesh.setColorAt(i, color);
     });
     for (const mesh of [trunkMesh, leafMesh]) {
-      mesh.castShadow = far !== '1' || mesh === leafMesh;
-      // A far tree in a half-resolution mirror is sub-pixel noise: leave it out of reflections.
-      if (far === '1') mesh.layers.set(LAYER.NO_REFLECT);
+      // Trunks past the near ring are hidden by their crowns; the cards of mid trees are the costliest thing
+      // to draw into four shadow cascades and add nothing at that distance, so only near trees and solid crowns cast.
+      mesh.castShadow = far === '0' || (far === '2' && mesh === leafMesh);
       mesh.receiveShadow = true;
       mesh.computeBoundingSphere();
       group.add(mesh);
@@ -303,14 +361,16 @@ export function createTrees({ trees, heightAt, atmosphere, wind, species = {}, v
  * @param accept (x, z) => probability 0..1 of a tree here (0 on water, roads, rock...)
  * @param pick   (x, z, rng) => species name
  */
-export function scatterTrees({ bounds: [x0, z0, x1, z1], spacing = 9, accept, pick, noise, seed = 5 }) {
+// clumping 1 groups trees into stands with clearings between (open country); toward 0 the woods close into
+// continuous forest, every accepted spot about equally likely to hold a tree.
+export function scatterTrees({ bounds: [x0, z0, x1, z1], spacing = 9, accept, pick, noise, seed = 5, clumping = 1 }) {
   const rng = new Rng(seed);
   const out = [];
   for (let z = z0; z < z1; z += spacing) {
     for (let x = x0; x < x1; x += spacing) {
       const px = x + (rng.next() - 0.5) * spacing * 1.6, pz = z + (rng.next() - 0.5) * spacing * 1.6;
       const clump = noise ? noise.fbm(px / 140, pz / 140, 3) * 0.9 + 0.5 : 0.5;
-      if (rng.next() > accept(px, pz) * clump * 1.6) continue;
+      if (rng.next() > accept(px, pz) * (1 + (clump * 1.6 - 1) * clumping)) continue;
       out.push({ x: px, z: pz, species: pick(px, pz, rng), scale: 0.75 + rng.next() * 0.5 });
     }
   }
