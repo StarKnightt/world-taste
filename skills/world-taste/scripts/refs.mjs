@@ -34,7 +34,8 @@ const OUT = path.resolve(String(opt('out', 'refs')));
 const PER = Math.max(1, Math.min(6, Number(opt('per', 3))));
 const WIDTH = Number(opt('width', 1600));
 const plan = {};
-if (opt('plan', null)) Object.assign(plan, JSON.parse(fs.readFileSync(path.resolve(String(opt('plan'))), 'utf8')));
+// (a byte-order mark from a Windows editor is stripped first)
+if (opt('plan', null)) Object.assign(plan, JSON.parse(fs.readFileSync(path.resolve(String(opt('plan'))), 'utf8').replace(/^﻿/, '')));
 for (let i = 0; i < argv.length; i++) {
   if (argv[i] !== '--shot') continue;
   const name = argv[i + 1];
@@ -74,11 +75,22 @@ function plain(html) {
 const cell = (s) => plain(s).replace(/\|/g, '/').replace(/[[\]<>`]/g, '').slice(0, 140) || 'unknown';
 
 // ---------- network ----------
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function api(params) {
   const url = `${API}?${new URLSearchParams({ format: 'json', origin: '*', ...params })}`;
-  const res = await fetch(url, { headers: { 'User-Agent': UA } });
-  if (!res.ok) throw new Error(`Commons API ${res.status}`);
-  return res.json();
+  // Commons rate-limits bursts (429): wait as long as it asks (or back off), up to four times.
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetch(url, { headers: { 'User-Agent': UA } });
+    if (res.status === 429 && attempt < 4) {
+      const wait = Math.min(60, Number(res.headers.get('retry-after')) || 5 * 2 ** attempt);
+      console.warn(`[refs] Commons asked us to slow down; waiting ${wait} s`);
+      await sleep(wait * 1000);
+      continue;
+    }
+    if (!res.ok) throw new Error(`Commons API ${res.status}`);
+    await sleep(600);   // one search at a time, spaced out
+    return res.json();
+  }
 }
 
 const MAGIC = [
@@ -148,10 +160,23 @@ for (const [shot, queries] of Object.entries(plan)) {
   const dir = path.join(OUT, shot);
   fs.mkdirSync(dir, { recursive: true });
   let got = 0;
-  for (const query of queries) {
+  // Commons needs every word to match, so a phrase that finds nothing usable is retried with its last word dropped
+  // ("wooden jetty lake dusk" -> "wooden jetty lake" -> "wooden jetty"), down to two words.
+  // Every full phrase is tried before any shortened one, so the time of day in the phrase is kept as long as possible.
+  const tries = [];
+  const split = queries.map((q) => q.trim().split(/\s+/));
+  for (let drop = 0; drop < Math.max(...split.map((w) => w.length)); drop++) {
+    for (const words of split) if (words.length - drop >= Math.min(2, words.length)) tries.push(words.slice(0, words.length - drop).join(' '));
+  }
+  const tried = new Set();
+  for (const query of tries) {
     if (got >= PER) break;
+    if (tried.has(query)) continue;
+    tried.add(query);
     let found = [];
     try { found = await search(query); } catch (e) { console.warn(`[refs] ${shot}: search "${query}" failed: ${e.message}`); continue; }
+    found = found.filter((item) => !seen.has(item.page));
+    if (!found.length) continue;
     for (const item of found) {
       if (got >= PER) break;
       if (seen.has(item.page)) continue;
