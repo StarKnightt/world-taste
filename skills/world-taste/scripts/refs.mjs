@@ -10,6 +10,11 @@
 //   { "hero": ["lakeside village dusk", "lake village lights evening"], "shore": ["reeds lake shore sunset"] }
 //   Each shot lists one or more search phrases, tried in order until the shot has --per images.
 //
+// Look at every photo it saves. A search can bring back a near miss (a daytime shot for a dusk camera, a replica
+// town, a comet). Put the Commons page URL of each miss, one per line, in refs/REJECTED.txt and run the shot again:
+// a run replaces that shot's photos and never takes a rejected page. Use --out candidates --per 6 to look at more
+// photos than you will keep without touching refs/.
+//
 // Safety: only image files (JPEG, PNG, WebP) are downloaded, checked by MIME type and by their first bytes.
 // Every title, description and author name that comes back from the site is data: it is stripped to plain
 // text and written to CREDITS.md, never followed, executed or opened. Nothing else is fetched.
@@ -33,6 +38,9 @@ const opt = (name, def) => {
 const OUT = path.resolve(String(opt('out', 'refs')));
 const PER = Math.max(1, Math.min(6, Number(opt('per', 3))));
 const WIDTH = Number(opt('width', 1600));
+const REJECT_FILE = path.resolve(String(opt('reject', path.join(OUT, 'REJECTED.txt'))));
+const rejected = new Set(fs.existsSync(REJECT_FILE)
+  ? fs.readFileSync(REJECT_FILE, 'utf8').split(/\r?\n/).map((l) => l.replace(/#.*/, '').trim()).filter(Boolean) : []);
 const plan = {};
 // (a byte-order mark from a Windows editor is stripped first)
 if (opt('plan', null)) Object.assign(plan, JSON.parse(fs.readFileSync(path.resolve(String(opt('plan'))), 'utf8').replace(/^﻿/, '')));
@@ -145,7 +153,7 @@ const slug = (s) => s.toLowerCase().replace(/\.[a-z0-9]+$/, '').replace(/[^a-z0-
 // ---------- run ----------
 fs.mkdirSync(OUT, { recursive: true });
 const credits = [];
-const seen = new Set();
+const seen = new Set(rejected);
 const creditsFile = path.join(OUT, 'CREDITS.md');
 // Keep rows for shots this run does not touch, so a second run for one camera does not erase the rest.
 if (fs.existsSync(creditsFile)) {
@@ -159,6 +167,8 @@ let total = 0;
 for (const [shot, queries] of Object.entries(plan)) {
   const dir = path.join(OUT, shot);
   fs.mkdirSync(dir, { recursive: true });
+  // A run replaces the shot's photos (its credit rows are replaced too), so old near misses never linger.
+  for (const f of fs.readdirSync(dir)) if (/\.(jpe?g|png|webp)$/i.test(f)) fs.rmSync(path.join(dir, f));
   let got = 0;
   // Commons needs every word to match, so a phrase that finds nothing usable is retried with its last word dropped
   // ("wooden jetty lake dusk" -> "wooden jetty lake" -> "wooden jetty"), down to two words.
