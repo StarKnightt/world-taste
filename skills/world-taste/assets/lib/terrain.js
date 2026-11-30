@@ -20,6 +20,7 @@ export const GROUND_PALETTE = {
   soil: 0x6a5238,
   shore: 0x5a4a38,      // wet earth at the waterline
   rock: 0x7a7468,
+  forest: 0x27321f,     // canopy seen from afar, where forestAt says the slope is wooded
 };
 
 /**
@@ -31,10 +32,12 @@ export const GROUND_PALETTE = {
  * @param palette    see GROUND_PALETTE
  * @param noise      a createNoise() instance for vertex colour variation (optional)
  * @param detail     share of vertices kept evenly spaced; the rest crowd toward the centre (0.04..0.3)
+ * @param forestAt   (x, z, slope) => 0..1 canopy cover, or null. Paints far slopes as forest, so mountains read as
+ *                   wooded beyond the distance where real trees are worth drawing (trees as thin as a pixel streak).
  */
 export function createTerrain({
   heightAt, size = 3000, segments = 640, center = [0, 0], waterLevel = null,
-  palette = {}, noise = null, textures, atmosphere, sunAzimuth = 0, detail = 0.08,
+  palette = {}, noise = null, textures, atmosphere, sunAzimuth = 0, detail = 0.08, forestAt = null,
 }) {
   const pal = Object.fromEntries(Object.entries({ ...GROUND_PALETTE, ...palette }).map(([k, v]) => [k, lin(v)]));
   const n = segments + 1;
@@ -91,6 +94,12 @@ export function createTerrain({
       tmp[c] = g * grass + (shore > 0.5 ? pal.shore[c] : pal.soil[c]) * soil + pal.rock[c] * rock;
       tmp[c] *= 1 + fine * 0.25;
     }
+    if (forestAt) {
+      // Canopy from afar: clumps of darker and lighter crowns, never one flat green.
+      const f = clamp(forestAt(x, z, slope), 0, 1) * (1 - rock * 0.6);
+      const clump = noise ? 0.7 + 0.6 * ss(-0.4, 0.4, noise.fbm(x / 41, z / 41, 3)) : 1;
+      for (let c = 0; c < 3; c++) tmp[c] += (pal.forest[c] * clump - tmp[c]) * f;
+    }
     col.set(tmp, v * 3);
     wts.set([grass, soil, rock, wet], v * 4);
   }
@@ -121,7 +130,9 @@ export function createTerrain({
 /** The ground material on its own, for any mesh that carries `color` and `aWeights` (grass, soil, rock, wet). */
 export function createGroundMaterial({ textures, atmosphere, sunAzimuth = 0 }) {
   const u = atmosphere.uniforms;
-  const material = new SunlitGroundMaterial({ roughness: 1, metalness: 0, vertexColors: true });
+  // No vertexColors flag: the albedo below reads the vertex colour itself, and the flag would multiply it in a
+  // second time (albedo squared: ground near black, worst after sunset).
+  const material = new SunlitGroundMaterial({ roughness: 1, metalness: 0 });
   const weights = attribute('aWeights', 'vec4');
   const noise = texture(textures.noise);
   const slopes = texture(textures.normal);
