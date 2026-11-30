@@ -51,9 +51,15 @@ async function boot() {
   await loader.stage('land');
   const patches = [].concat(world.GRASS);              // one grass patch, or several
   if (world.MIST_LEVEL !== undefined) atmosphere.uniforms.valleyBase.value = world.MIST_LEVEL;   // where valley mist pools
+  if (world.SUNLINE) {                                // the last sun only on the tops (see atmosphere.js)
+    atmosphere.uniforms.sunline.value = world.SUNLINE.height;
+    atmosphere.uniforms.sunlineSoft.value = world.SUNLINE.soft ?? 30;
+    atmosphere.uniforms.sunlineTilt.value = world.SUNLINE.tilt ?? 0;
+  }
   const terrain = createTerrain({
     heightAt: world.heightAt, size: 9000, segments: 768, center: world.CENTER ?? patches[0].center, waterLevel: world.WATER?.level ?? null,
     noise: world.noise, textures, atmosphere, sunAzimuth: world.SUN_AZIMUTH, palette: world.PALETTE, forestAt: world.forestAt,
+    castShadow: !world.SUNLINE,
   });
   scene.add(terrain.mesh);
   if (world.WATER) {
@@ -73,10 +79,11 @@ async function boot() {
   await loader.stage('trees');
   const trees = createTrees({
     trees: scatterTrees({
-      bounds: [-1500, -1500, 1500, 1500], spacing: 11, noise: world.noise,
+      bounds: [-1500, -1500, 1500, 1500], spacing: world.TREES?.spacing ?? 11, clumping: world.TREES?.clumping ?? 1, noise: world.noise,
       accept: (x, z) => world.treeAt(x, z, terrain.slopeAt(x, z)), pick: world.treeSpecies,
     }),
-    heightAt: world.heightAt, atmosphere, wind, lod: { center: world.CENTER ?? patches[0].center, distance: 450 },
+    heightAt: world.heightAt, atmosphere, wind,
+    lod: { center: world.CENTER ?? patches[0].center, distance: world.TREES?.near ?? 250, solid: world.TREES?.solid ?? 550 },
   });
   scene.add(trees.group);
   const props = createProps({ THREE, scene, world, atmosphere, tod, terrain }) || {};
