@@ -32,6 +32,11 @@ if (!URL_ || URL_ === true) {
   process.exit(2);
 }
 const OUTPUT_ROOT = path.resolve(opt('out', '.world-check'));
+const CWD = process.cwd();
+if (OUTPUT_ROOT !== CWD && !OUTPUT_ROOT.startsWith(CWD + path.sep)) {
+  console.error(`world-check: --out must stay inside ${CWD} (got ${OUTPUT_ROOT})`);
+  process.exit(2);
+}
 const REFS = opt('refs', 'refs');
 const [W, H] = String(opt('size', '1280x720')).split('x').map(Number);
 const WAIT = Number(opt('wait', 4000));
