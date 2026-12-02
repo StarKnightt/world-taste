@@ -13,6 +13,26 @@ export function createOutputDirectory(outputRoot) {
   return output;
 }
 
+const IMAGE = /\.(png|jpe?g|webp)$/i;
+const isDirectory = (p) => { try { return fs.statSync(p).isDirectory(); } catch { return false; } };
+const isFile = (p) => { try { return fs.statSync(p).isFile(); } catch { return false; } };
+
+// Reference photos can sit loose in refs/ or, as refs.mjs saves them and SKILL.md asks, in one folder per
+// camera (refs/hero/, refs/wide/...). Read both: the top level and one folder down.
+export function listReferenceImages(refDir) {
+  if (!isDirectory(refDir)) return [];
+  const images = (dir) => fs.readdirSync(dir)
+    .filter((f) => !f.startsWith('.') && IMAGE.test(f))
+    .map((f) => path.join(dir, f))
+    .filter(isFile);
+  const found = images(refDir);
+  for (const name of fs.readdirSync(refDir)) {
+    const dir = path.join(refDir, name);
+    if (!name.startsWith('.') && isDirectory(dir)) found.push(...images(dir));
+  }
+  return found.sort();
+}
+
 export function contactSheetHtml({ target, W, H, softwareGL, perf, hard, warn, shots, refMetrics, motion, toDataUrl }) {
   const card = (src, label, sub = '') => `<figure><img src="${escapeHtml(src)}"><figcaption><b>${escapeHtml(label)}</b>${sub ? ` · ${escapeHtml(sub)}` : ''}</figcaption></figure>`;
   const metricLine = (m) => `bright ${m.brightness} · contrast ${m.contrast} · sat ${m.saturation}`;
@@ -36,7 +56,7 @@ export function contactSheetHtml({ target, W, H, softwareGL, perf, hard, warn, s
 <ul class="flags">${hard.map((f) => `<li class="bad">✕ ${escapeHtml(f)}</li>`).join('')}${warn.map((f) => `<li class="warn">! ${escapeHtml(f)}</li>`).join('')}${!hard.length && !warn.length ? '<li class="ok">No automatic flags. Now judge it by eye against the references.</li>' : ''}</ul>
 <h2>Your world</h2>
 <div class="grid">${shots.map((s) => card(toDataUrl(s.file), s.name, metricLine(s.m))).join('')}</div>
-${refMetrics.length ? `<h2>References</h2><div class="grid">${refMetrics.map((r) => card(toDataUrl(r.file), path.basename(r.file), metricLine(r.m))).join('')}</div>` : ''}
+${refMetrics.length ? `<h2>References</h2><div class="grid">${refMetrics.map((r) => card(toDataUrl(r.file), r.name ?? path.basename(r.file), metricLine(r.m))).join('')}</div>` : ''}
 ${motion.length ? `<h2>Slow motion · 0.25x</h2><div class="strip">${motion.map((f, i) => `<figure><img src="${escapeHtml(toDataUrl(f))}"><figcaption>${i + 1}</figcaption></figure>`).join('')}</div>` : ''}
 </body></html>`;
 }

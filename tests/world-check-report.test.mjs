@@ -3,7 +3,41 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import { createOutputDirectory, contactSheetHtml } from '../skills/world-taste/scripts/world-check-report.mjs';
+import { createOutputDirectory, contactSheetHtml, listReferenceImages } from '../skills/world-taste/scripts/world-check-report.mjs';
+
+test('references are found in per-camera folders, the layout refs.mjs writes', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'world-check-test-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const refs = path.join(root, 'refs');
+  for (const dir of ['hero', 'wide', '.cache']) fs.mkdirSync(path.join(refs, dir), { recursive: true });
+  for (const file of ['hero/01-lake.jpg', 'hero/02-lake.JPEG', 'wide/01-valley.webp', 'loose.png', 'CREDITS.md',
+    'REJECTED.txt', 'hero/.DS_Store', '.cache/skip.jpg', 'wide/notes.txt']) fs.writeFileSync(path.join(refs, file), '');
+  fs.mkdirSync(path.join(refs, 'folder.jpg'));
+
+  const found = listReferenceImages(refs).map((f) => path.relative(refs, f).split(path.sep).join('/'));
+
+  assert.deepEqual(found, ['hero/01-lake.jpg', 'hero/02-lake.JPEG', 'loose.png', 'wide/01-valley.webp']);
+});
+
+test('a missing references folder, or a file in its place, gives no references', (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'world-check-test-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(root, 'refs-file'), '');
+
+  assert.deepEqual(listReferenceImages(path.join(root, 'refs')), []);
+  assert.deepEqual(listReferenceImages(path.join(root, 'refs-file')), []);
+});
+
+test('contact-sheet labels a reference with its camera folder', () => {
+  const metric = { brightness: 0.5, contrast: 0.2, saturation: 0.3 };
+  const html = contactSheetHtml({
+    target: 'http://localhost:5173/', W: 1280, H: 720, softwareGL: true, perf: { fps: 0 }, hard: [], warn: [],
+    shots: [], refMetrics: [{ file: '/project/refs/hero/01-lake.jpg', name: 'hero/01-lake.jpg', m: metric }], motion: [],
+    toDataUrl: () => 'data:image/png;base64,',
+  });
+
+  assert.match(html, /<b>hero\/01-lake\.jpg<\/b>/);
+});
 
 test('output creation preserves existing project files and previous reports', (t) => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'world-check-test-'));

@@ -35,7 +35,7 @@
    - The hook also makes `?cam=hero` start the page on that camera.
    - The script appends `?hud=0`. Hide all UI when that's set.
 
-3. Put the reference images in `refs/` (2 to 3 per camera, usually 10 to 25) (and credits in `refs/CREDITS.md`).
+3. Put the reference images in `refs/`, one folder per camera (`refs/hero/`, `refs/wide/`...), 2 to 3 per camera, usually 10 to 25 in total, with credits in `refs/CREDITS.md`. `scripts/refs.mjs` writes exactly this layout. The check reads `refs/` and one folder down, so loose images in `refs/` count too.
 
 ## Run
 
