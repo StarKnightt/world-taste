@@ -93,6 +93,8 @@ async function boot() {
   const props = createProps({ THREE, scene, world, atmosphere, tod, terrain }) || {};
 
   let envDirty = true;
+  // Declared before the director: its first select() fires onCut -> showLabel, which reads hud.
+  const hud = document.getElementById('hud');
   // Camera heights are above the ground, or above the water where there is water.
   const surfaceAt = (x, z) => Math.max(world.heightAt(x, z), world.WATER?.level ?? -Infinity);
   const director = createDirector({
@@ -137,7 +139,6 @@ async function boot() {
   }
 
   // ------------------------------------------------------------ HUD: one quiet line, never in recordings
-  const hud = document.getElementById('hud');
   function showLabel(text) {
     if (!HUD || !hud || director.director) return;
     hud.querySelector('.label').textContent = text ?? '';
@@ -177,8 +178,9 @@ function showFailure(error) {
   console.error(error);
   const box = document.createElement('div');
   box.id = 'failure';
-  box.innerHTML = '<h1>This world needs WebGPU</h1><p></p>';
-  box.querySelector('p').textContent = `${error.message} Use a current Chrome or Edge with hardware acceleration on.`;
+  const gpu = !navigator.gpu || /webgpu|adapter|device/i.test(String(error?.message));
+  box.innerHTML = gpu ? '<h1>This world needs WebGPU</h1><p></p>' : '<h1>The world could not start</h1><p></p>';
+  box.querySelector('p').textContent = gpu ? `${error.message} Use a current Chrome or Edge with hardware acceleration on.` : String(error?.message ?? error);
   document.body.appendChild(box);
 }
 
