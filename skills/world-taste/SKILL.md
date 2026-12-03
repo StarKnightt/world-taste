@@ -123,7 +123,7 @@ Recipes for every system, with tested code, are in `references/systems.md`. Use 
 
 This is the step that separates this skill from a list of tips. After each system:
 
-1. Add the hook once per project. Copy `scripts/world-taste-hook.js` into the project and register 4 to 6 fixed cameras: `hero`, a wide shot, an eye-level shot with detail near the camera, a shot looking away from the sun, and `motion` if anything moves. If the game has a time scale, pass `setTimeScale` so the check can record a slow-motion strip. Details: `references/check.md`.
+1. Add the hook once per project. Copy `scripts/world-taste-hook.js` into the project and register 4 to 6 fixed cameras: `hero`, a wide shot, an eye-level shot with detail near the camera, a shot looking away from the sun, and `motion` if anything moves. If the game has a time scale, pass `setTimeScale` so the check can record a slow-motion strip. In three.js pass the camera; in PlayCanvas or any other engine pass `setView` and place the camera yourself. Details: `references/check.md`.
 2. Start the dev server, then run:
 
    ```

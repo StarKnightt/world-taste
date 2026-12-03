@@ -1,6 +1,8 @@
 // world-taste hook: lets world-check take the same shots every run.
 // Copy this file into your project and call installWorldTaste() once the scene is ready.
 //
+// three.js (and react-three-fiber): pass your camera and the hook moves it.
+//
 //   import { installWorldTaste } from './world-taste-hook.js';
 //   installWorldTaste({
 //     camera,                          // your THREE.PerspectiveCamera
@@ -16,10 +18,36 @@
 //     beforeShot: () => { player.enabled = false; },  // optional: freeze input, hide HUD
 //   });
 //
+// Any other engine (PlayCanvas, ...): pass setView instead of camera and place the camera yourself.
+// setView gets the shot ({ position, target, fov? }) and its name, and may return a promise.
+// references/check.md has a PlayCanvas example.
+//
+//   installWorldTaste({
+//     cameras: { ... },
+//     setView: ({ position, target, fov }, name) => { /* move your camera there */ },
+//   });
+//
 // Your game loop must read the time scale, e.g. `const dt = clock.getDelta() * world.timeScale`.
 
-export function installWorldTaste({ camera, controls, cameras, setTimeScale, beforeShot, ready } = {}) {
-  if (!camera || !cameras) throw new Error('installWorldTaste needs { camera, cameras }');
+export function installWorldTaste({ camera, controls, cameras, setView, setTimeScale, beforeShot, ready } = {}) {
+  if (!cameras || (!camera && !setView)) {
+    throw new Error('installWorldTaste needs { cameras } and either { camera } (three.js) or { setView } (any engine)');
+  }
+  // Other engines' cameras can look close enough to fail quietly: a PlayCanvas entity has a `position` whose
+  // set() moves nothing. Refuse anything that isn't a three.js object instead of taking wrong shots.
+  if (!setView && !camera.isObject3D) {
+    throw new Error('installWorldTaste: { camera } must be a three.js camera. For PlayCanvas or another engine, pass { setView } (see references/check.md).');
+  }
+  const place = setView ?? ((c) => {
+    camera.position.set(...c.position);
+    if (controls && controls.target) {
+      controls.target.set(...c.target);
+      controls.update();
+    } else {
+      camera.lookAt(...c.target);
+    }
+    if (c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
+  });
   const names = Object.keys(cameras);
   window.__worldTaste = {
     ready: ready ?? new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
@@ -28,14 +56,7 @@ export function installWorldTaste({ camera, controls, cameras, setTimeScale, bef
       const c = cameras[name];
       if (!c) return;
       if (beforeShot) beforeShot(name);
-      camera.position.set(...c.position);
-      if (controls && controls.target) {
-        controls.target.set(...c.target);
-        controls.update();
-      } else {
-        camera.lookAt(...c.target);
-      }
-      if (c.fov) { camera.fov = c.fov; camera.updateProjectionMatrix(); }
+      return place(c, name);
     },
     setTimeScale: setTimeScale || undefined,
   };
