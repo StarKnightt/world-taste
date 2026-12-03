@@ -16,7 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { createOutputDirectory, contactSheetHtml } from './world-check-report.mjs';
+import { createOutputDirectory, contactSheetHtml, listReferenceImages } from './world-check-report.mjs';
 
 // ---------- args ----------
 const args = process.argv.slice(2);
@@ -177,10 +177,9 @@ if (canSlow) {
 }
 
 // ---------- reference images ----------
+// refs/ itself and one folder per camera (refs/hero/, refs/wide/...), the layout refs.mjs writes
 const refDir = path.resolve(String(REFS));
-const refs = fs.existsSync(refDir)
-  ? fs.readdirSync(refDir).filter((f) => /\.(png|jpe?g|webp)$/i.test(f)).map((f) => path.join(refDir, f))
-  : [];
+const refs = listReferenceImages(refDir);
 
 // ---------- image metrics (computed in the browser, no extra deps) ----------
 const toDataUrl = (file) => {
@@ -275,7 +274,7 @@ async function measure(file) {
 for (const s of shots) s.m = await measure(s.file);
 const refMetrics = [];
 for (const r of refs) {
-  try { refMetrics.push({ file: r, m: await measure(r) }); } catch { /* unreadable ref */ }
+  try { refMetrics.push({ file: r, name: path.relative(refDir, r).split(path.sep).join('/'), m: await measure(r) }); } catch { /* unreadable ref */ }
 }
 const refAvg = refMetrics.length
   ? Object.fromEntries(['brightness', 'contrast', 'saturation'].map((k) => [k, +(refMetrics.reduce((a, r) => a + r.m[k], 0) / refMetrics.length).toFixed(3)]))
@@ -341,7 +340,7 @@ for (const s of shots) {
     if (Math.abs(ds) > 0.15) warn.push(`${tag} ${ds > 0 ? 'More' : 'Less'} saturated than the references (${m.saturation} vs ${refAvg.saturation}).`);
   }
 }
-if (!refs.length) warn.push(`No reference images in ${REFS}/. Comparing against nothing is how slop happens. Add 4 to 6 real references.`);
+if (!refs.length) warn.push(`No reference images in ${REFS}/ or ${REFS}/<camera>/. Comparing against nothing is how slop happens. Add 4 to 6 real references.`);
 if (motionDiff) {
   const frozen = motionDiff.filter((d) => d < 0.0008).length;
   if (frozen >= motionDiff.length - 1) warn.push('Slow-motion frames barely change. setTimeScale may not affect animation, or nothing moves in the motion shot.');
