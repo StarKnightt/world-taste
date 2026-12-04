@@ -1,6 +1,6 @@
 # world-taste
 
-[![GitHub stars](https://img.shields.io/github/stars/StarKnightt/world-taste?style=flat&color=f5c542)](https://github.com/StarKnightt/world-taste/stargazers) [![GitHub forks](https://img.shields.io/github/forks/StarKnightt/world-taste?style=flat)](https://github.com/StarKnightt/world-taste/network/members)
+[![GitHub stars](https://img.shields.io/github/stars/StarKnightt/world-taste?style=flat&color=f5c542)](https://github.com/StarKnightt/world-taste/stargazers) [![GitHub forks](https://img.shields.io/github/forks/StarKnightt/world-taste?style=flat)](https://github.com/StarKnightt/world-taste/network/members) [![Downloads](https://img.shields.io/badge/downloads%20(last%2014%20days)-1.1k%2B-2ea44f?style=flat)](https://github.com/StarKnightt/world-taste)
 
 An agent skill for building 3D worlds in the browser that read as **real places at a real time of day**: three.js,
 react-three-fiber or WebGPU scenes, browser games, walkable environments, dioramas and cinematic rides, in any style
