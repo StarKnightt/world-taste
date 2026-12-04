@@ -35,6 +35,23 @@
    - The hook also makes `?cam=hero` start the page on that camera.
    - The script appends `?hud=0`. Hide all UI when that's set.
 
+   **PlayCanvas, or any engine other than three.js:** pass `setView` instead of `camera` and place the camera yourself. Don't pass a PlayCanvas entity as `camera`: its `position.set()` moves nothing, so every shot would come from the same spot. The hook refuses it. In PlayCanvas:
+   ```js
+   import { installWorldTaste } from './world-taste-hook.js';
+
+   // once the scene's assets have loaded
+   installWorldTaste({
+     cameras: { /* hero, wide, ground, away, motion, as above */ },
+     setView: ({ position, target, fov }) => {
+       cameraEntity.setPosition(...position);
+       cameraEntity.lookAt(...target);
+       if (fov) cameraEntity.camera.fov = fov;
+     },
+     setTimeScale: (s) => { app.timeScale = s; },  // scales the dt that scripts, animation and app 'update' get
+   });
+   ```
+   - If the camera runs the engine's `CameraControls` script, the script puts the camera back on the next frame. Move it through the script instead: `cameraControls.reset(new Vec3(...target), new Vec3(...position))`.
+
 3. Put the reference images in `refs/`, one folder per camera (`refs/hero/`, `refs/wide/`...), 2 to 3 per camera, usually 10 to 25 in total, with credits in `refs/CREDITS.md`. `scripts/refs.mjs` writes exactly this layout. The check reads `refs/` and one folder down, so loose images in `refs/` count too.
 
 ## Run
@@ -53,7 +70,7 @@ Options:
 | `--refs` | `refs` | Folder of reference images |
 | `--out` | `.world-check` | Parent output folder; each run creates a fresh `run-*` subfolder without deleting existing files |
 | `--size` | `1280x720` | Viewport |
-| `--wait` | `4000` | Wait in ms before shots when there's no hook |
+| `--wait` | `4000` | How long in ms to wait for the hook to appear. With no hook, the default shots are taken after this |
 | `--headed` | off | Open a visible browser. Use on a machine with a GPU to get real FPS |
 | `--strict` | off | Exit 1 on warnings too, not only on must-fix items |
 
@@ -77,15 +94,16 @@ Exit code 1 means there are must-fix items. Exit code 2 means the script couldn'
 With Playwright and Chromium (or Google Chrome) available, run from the repository root:
 
 ```
-node --test tests/world-check-report.test.mjs
+node --test tests/*.test.mjs
 ```
 
-These tests exercise output preservation and contact-sheet rendering with hostile diagnostic text and labels. They do not launch a world or measure its rendering performance.
+These tests exercise output preservation, contact-sheet rendering with hostile diagnostic text and labels, and the hook's handling of three.js cameras and `setView`. They do not launch a world or measure its rendering performance.
 
 ## What it catches automatically
 
 **Must fix**
 - Page didn't load, no canvas, uncaught errors
+- A camera the hook couldn't switch to (`setCamera` threw), so its shot shows the previous view
 - Blank or near-solid frames (broken render)
 - A flat bottom third of the frame: camera under the terrain, no ground, or untextured ground near the camera
 

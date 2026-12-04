@@ -93,13 +93,12 @@ try {
   loadError = String(e.message || e);
 }
 
-// wait for the game to say it's ready, or for --wait ms
-const hasHook = await page.evaluate(() => !!window.__worldTaste).catch(() => false);
+// wait for the game to say it's ready, or for --wait ms. Worlds usually install the hook once their assets
+// have loaded, which is after the page's load event, so keep looking for it until --wait runs out.
+const hasHook = await page.waitForFunction(() => !!window.__worldTaste, null, { timeout: WAIT }).then(() => true, () => false);
 if (hasHook) {
   await page.evaluate(() => Promise.race([Promise.resolve(window.__worldTaste.ready), new Promise((r) => setTimeout(r, 30000))])).catch(() => {});
   await page.waitForTimeout(800);
-} else {
-  await page.waitForTimeout(WAIT);
 }
 
 // ---------- renderer info ----------
@@ -145,11 +144,18 @@ async function snap(name) {
   shots.push({ name, file });
 }
 
+// A camera the hook can't switch to leaves the previous view in its shot, so record why instead of hiding it.
+const cameraErrors = [];
+const setCamera = (cam) => page.evaluate((c) => window.__worldTaste.setCamera(c), cam).catch((e) => {
+  const msg = `${cam}: ${String(e.message || e).replace(/^page\.evaluate: /, '').split('\n')[0]}`;
+  if (!cameraErrors.includes(msg)) cameraErrors.push(msg);
+});
+
 let cameras = [];
 if (hasHook) cameras = await page.evaluate(() => window.__worldTaste.cameras || []).catch(() => []);
 if (cameras.length) {
   for (const cam of cameras) {
-    await page.evaluate((c) => window.__worldTaste.setCamera(c), cam).catch(() => {});
+    await setCamera(cam);
     await page.waitForTimeout(700);
     await snap(cam.replace(/[^a-z0-9_-]/gi, '_'));
   }
@@ -164,7 +170,7 @@ if (cameras.length) {
 const motion = [];
 const canSlow = hasHook && (await page.evaluate(() => typeof window.__worldTaste.setTimeScale === 'function').catch(() => false));
 if (canSlow) {
-  if (cameras.includes('motion')) await page.evaluate(() => window.__worldTaste.setCamera('motion')).catch(() => {});
+  if (cameras.includes('motion')) await setCamera('motion');
   await page.evaluate(() => window.__worldTaste.setTimeScale(0.25));
   await page.waitForTimeout(400);
   for (let i = 0; i < 8; i++) {
@@ -308,7 +314,8 @@ if (!gpu.canvas) hard.push('No <canvas> on the page. The scene never mounted.');
 if (pageErrors.length) hard.push(`${pageErrors.length} uncaught error(s). First: ${pageErrors[0]}`);
 if (consoleErrors.length) warn.push(`${consoleErrors.length} console error(s). First: ${consoleErrors[0]}`);
 if (failedRequests.length) warn.push(`${failedRequests.length} failed request(s). First: ${failedRequests[0]}`);
-if (!hasHook) warn.push('No window.__worldTaste hook, so only default shots were taken. Add cameras (references/check.md) for repeatable checks.');
+if (cameraErrors.length) hard.push(`setCamera failed for ${cameraErrors.length} camera(s), so those shots show the previous view. First: ${cameraErrors[0]}`);
+if (!hasHook) warn.push(`No window.__worldTaste hook within ${WAIT} ms, so only default shots were taken. Add cameras (references/check.md) for repeatable checks, or raise --wait if the world takes longer to load.`);
 if (gpu.cssSize && gpu.canvasSize) {
   const [cw] = gpu.canvasSize.split('x').map(Number);
   const [vw] = gpu.cssSize.split('x').map(Number);
@@ -359,7 +366,7 @@ const report = {
   url: target.toString(), size: `${W}x${H}`, gpu, softwareGL, perf, hook: hasHook, cameras,
   shots: shots.map((s) => ({ name: s.name, file: path.relative(OUT, s.file), ...s.m })),
   references: refMetrics.map((r) => ({ file: r.file, ...r.m })), referenceAverage: refAvg,
-  motionDiff, consoleErrors, pageErrors, failedRequests, hard, warn,
+  motionDiff, cameraErrors, consoleErrors, pageErrors, failedRequests, hard, warn,
 };
 fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify(report, null, 2));
 
