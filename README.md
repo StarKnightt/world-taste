@@ -111,6 +111,8 @@ direction and verify structure was inspired by [Leon Lin](https://github.com/Leo
 [Taste Skill](https://github.com/Leonxlnx/taste-skill) for frontend design. Built by
 [Prasenjit Nayak](https://prasen.dev).
 
+If world-taste helped you build something, a ⭐ on this repo helps a lot, and I'd love to see what you made.
+
 ## License
 
 MIT

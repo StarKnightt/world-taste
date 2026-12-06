@@ -397,4 +397,7 @@ fs.writeFileSync(path.join(OUT, 'report.md'), md);
 console.log(md);
 console.log(`Report: ${path.join(OUT, 'report.md')}`);
 console.log(`Contact sheet: ${path.join(OUT, 'contact-sheet.png')}`);
+if (!process.env.WORLD_TASTE_QUIET) {
+  console.log('\nmade with world-taste. if it helped your world, a star helps a lot: https://github.com/StarKnightt/world-taste');
+}
 process.exit(hard.length || (STRICT && warn.length) ? 1 : 0);
