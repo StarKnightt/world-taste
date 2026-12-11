@@ -32,7 +32,7 @@ palette and pieces come from your own brief and your own references.
 
 An endless steam train ride through countryside, from golden hour to dusk, with five cinematic cameras.
 [Ride it](https://starknightt.github.io/golden-line/) · [code](https://github.com/StarKnightt/golden-line) ·
-[the full brief, unedited](https://github.com/StarKnightt/golden-line/blob/main/PROMPT.md)
+[the full brief, unedited](https://github.com/StarKnightt/golden-line/blob/master/PROMPT.md)
 
 > build an endless cinematic train ride in the browser. everything made in code: train, terrain, trees, water, sky,
 > sound. no image files, no 3d model files. the feeling: a beautiful old passenger train crossing the countryside at

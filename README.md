@@ -70,7 +70,7 @@ Three things make it work:
 - **A separate critic:** a second agent judges screenshots against real photos, so the builder isn't grading its own work.
 - **A round cap,** so it can't loop forever.
 
-The full train prompt is [here](https://github.com/StarKnightt/golden-line/blob/main/PROMPT.md).
+The full train prompt is [here](https://github.com/StarKnightt/golden-line/blob/master/PROMPT.md).
 
 ## What is inside
 
