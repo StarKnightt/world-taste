@@ -35,6 +35,21 @@
    - The hook also makes `?cam=hero` start the page on that camera.
    - The script appends `?hud=0`. Hide all UI when that's set.
 
+   **react-three-fiber:** render this component inside `<Canvas>` and pass a stable `cameras` object. `useThree()` supplies the active camera, and the effect installs the hook after the component mounts:
+   ```jsx
+   import { useEffect } from 'react';
+   import { useThree } from '@react-three/fiber';
+   import { installWorldTaste } from './world-taste-hook.js';
+
+   function WorldTaste({ cameras }) {
+     const { camera } = useThree();
+     useEffect(() => {
+       installWorldTaste({ camera, cameras });
+     }, [camera, cameras]);
+     return null;
+   }
+   ```
+
    **PlayCanvas, or any engine other than three.js:** pass `setView` instead of `camera` and place the camera yourself. Don't pass a PlayCanvas entity as `camera`: its `position.set()` moves nothing, so every shot would come from the same spot. The hook refuses it. In PlayCanvas:
    ```js
    import { installWorldTaste } from './world-taste-hook.js';
