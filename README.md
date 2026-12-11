@@ -46,6 +46,32 @@ Or copy `skills/world-taste/` into your agent's skills folder. Works with any ag
 - "make this scene look less like a tech demo" (in a project that already has one)
 - "realism 3, denser, more life" (to turn the dials on a world in progress)
 
+## How I run it
+
+The skill gives the agent taste. A goal keeps it working until the world actually looks right. In Claude Code, set
+a [`/goal`](https://code.claude.com/docs/en/goal) as its own command first, then paste the brief. A goal written
+inside the brief doesn't activate.
+
+The goal I used for The Golden Line:
+
+```text
+/goal F:\sonnet-next\index.html runs as an endless cinematic train ride, director mode records cleanly at 60fps, and the critic's last round found nothing major (or 5 rounds are done).
+```
+
+And the line at the end of the brief that the goal checks:
+
+```text
+critic loop: a separate critic compares screenshots of each camera against refs\ side by side and lists what looks fake or ugly. fix and repeat. max 5 rounds. keep 60fps on an RTX 4060.
+```
+
+Three things make it work:
+
+- **One end state:** it runs, it records, and the critic has nothing major left.
+- **A separate critic:** a second agent judges screenshots against real photos, so the builder isn't grading its own work.
+- **A round cap,** so it can't loop forever.
+
+The full train prompt is [here](https://github.com/StarKnightt/golden-line/blob/main/PROMPT.md).
+
 ## What is inside
 
 ```
