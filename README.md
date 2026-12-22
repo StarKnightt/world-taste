@@ -107,6 +107,7 @@ skills/world-taste/
     |-- world-check.mjs      the browser check: fixed-camera shots, measurements, flags, contact sheet
     `-- world-taste-hook.js  drop-in fixed cameras so every check takes the same shots
 examples/meadow-lake/        a small world built from the recipes
+examples/old-japanese-street/  lanterns and a pagoda at blue hour, modelled in Sculta
 ```
 
 The browser check needs Playwright in your project (`pnpm add -D playwright && pnpm exec playwright install chromium`;

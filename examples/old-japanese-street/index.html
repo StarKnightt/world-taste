@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="data:,">
+<title>world-taste · old Japanese street</title>
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#141c38}canvas{display:block;cursor:grab;touch-action:none}canvas:active{cursor:grabbing}#error{color:#e8dcc8;font:16px/1.5 system-ui;padding:2rem}</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script></head><body>
+<script type="module">
+import * as THREE from 'three';
+import { makeRenderer } from './render.js';
+import { makeSky } from './sky.js';
+import { makeStreet } from './street.js';
+import { makeAmbience } from './audio.js';
+import { installWorldTaste } from './world-taste-hook.js';
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 0.1, 1200);
+const composer = makeRenderer(scene, camera);
+makeSky(scene);
+
+let street;
+try {
+  street = await makeStreet(scene);
+} catch (error) {
+  document.body.innerHTML = '<p id="error">The street could not load. Open this folder through a local server, for example <code>npx serve examples/old-japanese-street</code>.</p>';
+  throw error;
+}
+
+// nothing that casts a shadow moves, so one shadow render is enough
+composer.renderer.shadowMap.autoUpdate = false;
+composer.renderer.shadowMap.needsUpdate = true;
+
+const world = { timeScale: 1 };
+const cameras = {
+  hero: { position: [0.9, 1.62, 11], target: [-1.9, 3.35, -20] },
+  wide: { position: [-0.2, 5.0, 17], target: [-1.5, 3.3, -16] },
+  detail: { position: [0.6, 1.5, 4.2], target: [-3.2, 1.75, -0.6] },
+  away: { position: [-1.2, 1.62, -16], target: [0.6, 2.5, 12] },
+  motion: { position: [-0.5, 1.7, 7.4], target: [-2.4, 2.1, 2.6] },
+};
+// compile shaders in the background (for the composer's buffer, not the canvas) so the first visit doesn't freeze
+const { renderer } = composer;
+renderer.setRenderTarget(composer.renderTarget1);
+const compiled = renderer.compileAsync(scene, camera);
+renderer.setRenderTarget(null);
+const ready = compiled.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+installWorldTaste({ camera, cameras, ready, setTimeScale: (s) => (world.timeScale = s) });
+if (!cameras[new URLSearchParams(location.search).get('cam')]) window.__worldTaste.setCamera('hero');
+
+// keys 1 to 5 switch cameras; the first click starts the sound
+addEventListener('keydown', (e) => { const name = Object.keys(cameras)[e.key - 1]; if (name) window.__worldTaste.setCamera(name); });
+// drag to look around; a camera key resets the view
+camera.rotation.order = 'YXZ';
+const canvas = renderer.domElement;
+let last;
+canvas.addEventListener('pointerdown', (e) => { if (e.isPrimary) { canvas.setPointerCapture(e.pointerId); last = e; } });
+canvas.addEventListener('pointermove', (e) => {
+  if (!e.isPrimary || !canvas.hasPointerCapture(e.pointerId)) return;
+  const perPixel = THREE.MathUtils.degToRad(camera.fov) / innerHeight; // the scene follows the pointer
+  camera.rotation.y += (e.clientX - last.clientX) * perPixel;
+  camera.rotation.x = THREE.MathUtils.clamp(camera.rotation.x + (e.clientY - last.clientY) * perPixel, -1, 1);
+  last = e;
+});
+const ambience = makeAmbience();
+addEventListener('pointerdown', () => ambience.start(), { once: true });
+
+const timer = new THREE.Timer(); timer.connect(document);
+let t = 0;
+await compiled;
+renderer.setAnimationLoop(() => { timer.update(); t += timer.getDelta() * world.timeScale; street.update(t); composer.render(); });
+</script></body></html>
