@@ -20,7 +20,7 @@
 //
 // Any other engine (PlayCanvas, ...): pass setView instead of camera and place the camera yourself.
 // setView gets the shot ({ position, target, fov? }) and its name, and may return a promise.
-// references/check.md has a PlayCanvas example.
+// references/check.md has PlayCanvas and Babylon.js examples.
 //
 //   installWorldTaste({
 //     cameras: { ... },

@@ -52,6 +52,24 @@
    ```
    - If the camera runs the engine's `CameraControls` script, the script puts the camera back on the next frame. Move it through the script instead: `cameraControls.reset(new Vec3(...target), new Vec3(...position))`.
 
+   **Babylon.js:** same idea with a `FreeCamera` or `UniversalCamera`. Babylon's `fov` is in radians, the shots use degrees like three.js:
+   ```js
+   import { Vector3, Tools } from '@babylonjs/core';
+   import { installWorldTaste } from './world-taste-hook.js';
+
+   // once the scene is ready, e.g. in scene.executeWhenReady()
+   installWorldTaste({
+     cameras: { /* hero, wide, ground, away, motion, as above */ },
+     setView: ({ position, target, fov }) => {
+       camera.position.set(...position);
+       camera.setTarget(new Vector3(...target));
+       if (fov) camera.fov = Tools.ToRadians(fov);
+     },
+     setTimeScale: (s) => { world.timeScale = s; scene.animationTimeScale = s; },  // your loop's dt and Babylon's own animations
+   });
+   ```
+   - With an `ArcRotateCamera`, call `camera.setTarget(...)` first, then `camera.setPosition(new Vector3(...position))`. It turns the position into `alpha`, `beta` and `radius` around the target, and its limits (`lowerRadiusLimit`, `upperBetaLimit`...) can still pull it back.
+
 3. Put the reference images in `refs/`, one folder per camera (`refs/hero/`, `refs/wide/`...), 2 to 3 per camera, usually 10 to 25 in total, with credits in `refs/CREDITS.md`. `scripts/refs.mjs` writes exactly this layout. The check reads `refs/` and one folder down, so loose images in `refs/` count too.
 
 ## Run
