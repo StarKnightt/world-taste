@@ -191,6 +191,15 @@ How to use the numbers:
 - **References:** "Antelope canyon", "Zion Narrows morning"
 - **Kills it:** both walls lit the same; clear blue river (canyon rivers are green or brown)
 
+## 21. Northern lights over a frozen lake
+- **Sun:** none. Moonlight fill only: `#93afd9`, intensity 0.25 (pair with emissive aurora curtains `#4be89a` fading into `#5a428f` above)
+- **Fill:** sky `#265c55`, ground `#182430`, 0.45
+- **Fog:** `#14212e`, 0.006 · **Exposure:** 1.15
+- **Palette:** deep indigo sky, emerald-teal aurora, violet fringe, dark blue ice, cool pale snow
+- **Signature:** soft translucent aurora curtains mirrored across cracked, snow-dusted lake ice
+- **References:** "aurora borealis frozen lake", "northern lights reflection ice", "Abisko winter aurora"
+- **Kills it:** pure black sky; hard-edged neon-green ribbons; snow lit evenly bright like daytime
+
 ---
 
 ## Making your own direction

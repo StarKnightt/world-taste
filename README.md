@@ -14,7 +14,7 @@ from photographic to handmade.
 
 Ask an agent for a 3D world and you usually get the same thing: flat light, one green, plastic water, a camera floating
 in the sky. world-taste replaces that with a process. The agent declares the world and the one shot people will
-remember, picks one of twenty art directions (each with real numbers for sun angle, sun colour, fog, exposure and
+remember, picks one of twenty-one art directions (each with real numbers for sun angle, sun colour, fog, exposure and
 palette), collects real reference photos for every camera it plans, then builds one system at a time: terrain, sky and
 light, water, grass, trees, props, characters, audio. After every system it opens the world in a real browser,
 screenshots it from fixed cameras, measures the frames, lays them next to the references and fixes the biggest
@@ -87,7 +87,7 @@ skills/world-taste/
 |   |-- gallery.md           two worlds built with the skill: brief, declare block, references, what the check caught,
 |   |                        and real reference photos next to the frames they shaped
 |   |-- observations-example.md   the train's reference targets: sampled colours, ratios, proportions
-|   |-- art-directions.md    twenty looks with sun angle, sun colour, sky, fog, exposure and palette numbers
+|   |-- art-directions.md    twenty-one looks with sun angle, sun colour, sky, fog, exposure and palette numbers
 |   |-- systems.md           tested three.js recipes: renderer, sky, terrain, water, grass, audio
 |   |-- motion.md            characters, animals and riders, and the 0.25x slow-motion test
 |   |-- check.md             how to wire the browser check and read its report
